@@ -23,8 +23,8 @@ FaultSlip works for any item, but we have no story from those trades yet.
 
 1. The repairer signs in, makes a job for any item (car, phone, laptop, generator, AC, appliance or other), and adds each
    fault: a photo, a note, a warning level and a price.
-2. One tap sends the customer a private link on WhatsApp, with the workshop's name. The link preview shows nothing about
-   the customer, the fault or the price.
+2. One tap opens WhatsApp with the private link ready to send, and a message that names the workshop. The link preview
+   shows nothing about the customer, the fault or the price.
 3. The customer opens it with no login. For each fault they tap **Approve ₦…**, or **Don't fix it** and then
    **I understand, don't fix it**.
 4. The answer is saved with the exact warning, price and time, and is locked.

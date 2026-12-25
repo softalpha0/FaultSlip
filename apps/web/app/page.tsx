@@ -74,7 +74,7 @@ export default function Home() {
           <ol className={css.steps}>
             <li>
               <h3>The repairer sends the fault</h3>
-              <p>A photo, a note, a warning and a price. One tap sends the private link on WhatsApp.</p>
+              <p>A photo, a note, a warning and a price. One tap opens WhatsApp with the private link ready to send.</p>
               <Screen name="form" frame="phone" />
             </li>
             <li>
