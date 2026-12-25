@@ -1,6 +1,7 @@
 import type { ItemType, SlipContent } from '@faultslip/core'
 
 // A made-up car, customer and prices. The story follows the case in the README.
+export const SAMPLE_WORKSHOP = 'Sample Workshop'
 export const SAMPLE_JOB = { itemType: 'car' as ItemType, itemName: 'Saloon car, 2012' }
 
 export const SAMPLE_SLIPS: SlipContent[] = [

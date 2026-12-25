@@ -10,11 +10,16 @@ after(closeDb)
 describe('workshop', needsStaff, () => {
   let staff
   let cookie
+  let workshopId
   const laptop = { itemType: 'laptop', itemName: 'Test laptop, 14 inch' }
 
   before(async () => {
     staff = await newStaff()
     cookie = staff.cookie
+    // A new workshop of its own, with no name yet.
+    const [own] = await rows('insert into workshops default values returning id')
+    workshopId = own.id
+    await rows('update staff set workshop_id = $1 where user_id = (select id from auth."user" where email = $2)', [own.id, staff.email])
   })
   const ok = async (response, status = 200) => {
     assert.equal(response.status, status, await response.clone().text())
@@ -36,6 +41,39 @@ describe('workshop', needsStaff, () => {
     await ok(await change(job.slipId, { ...fault, part }))
     return reread({ ...job, token: await send(job.jobId) })
   }
+
+  test('the workshop name is needed before the first send, and customers see it', async () => {
+    const jobId = await newJob()
+    await ok(await addSlip(jobId), 201)
+    assert.equal((await post(`/api/workshop/jobs/${jobId}/send`, {}, { cookie })).status, 409)
+    assert.equal((await slipsOf(jobId))[0].state, 'draft', 'nothing was sent')
+    for (const path of ['/workshop', `/workshop/jobs/${jobId}`, `/workshop/jobs/${jobId}/bill`]) {
+      const text = visible(await (await get(path, cookie)).text())
+      assert.ok(text.includes('Your workshop’s name') && !text.includes('Send on WhatsApp'), path)
+    }
+    const setName = (workshopName, headers = { cookie }) => post('/api/workshop/name', { workshopName }, headers)
+    assert.equal((await setName('Stranger Repairs', {})).status, 401)
+    for (const bad of ['', ' x ', 'x'.repeat(61), 5]) assert.equal((await setName(bad)).status, 400)
+    const others = () => rows('select id, name from workshops where id <> $1 order by id', [workshopId])
+    const before = await others()
+    await ok(await setName('  Test   Repairs '))
+    assert.deepEqual(await rows('select name from workshops where id = $1', [workshopId]), [{ name: 'Test Repairs' }])
+    assert.deepEqual(await others(), before, 'no other workshop changed')
+    const page = await (await get(`/workshop/jobs/${jobId}`, cookie)).text()
+    assert.ok(page.includes('Hello Test Customer. This is Test Repairs. We checked your laptop.'))
+    const job = { jobId, token: await send(jobId) }
+    assert.ok(visible((await reread(job)).html).includes('From Test Repairs'))
+    assert.ok((await bill(job)).includes('From Test Repairs'))
+  })
+
+  test('changing the workshop name changes no job, slip or answer', async () => {
+    const job = await sentJob()
+    await answer(job, 'declined')
+    const all = async () => [await rows('select * from jobs where id = $1', [job.jobId]), await slipsOf(job.jobId), await decisions(job.slipId)]
+    const before = await all()
+    await ok(await post('/api/workshop/name', { workshopName: 'Test Repairs' }, { cookie }))
+    assert.deepEqual(await all(), before)
+  })
 
   test('login: only the workshop code makes one, and only the right password opens it', async () => {
     const email = newEmail()

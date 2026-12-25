@@ -45,6 +45,40 @@ test('an item that is not a car never says car or drive', async () => {
   }
 })
 
+test('a link preview says nothing about the customer, the fault or the price', async () => {
+  const job = await seedJob()
+  for (const path of ['', '/bill']) {
+    const html = await (await fetch(`${SITE}/s/${job.token}${path}`, { headers: { 'user-agent': 'WhatsApp/2.24' } })).text()
+    const tags = [...html.matchAll(/<title>.*?<\/title>|<meta [^>]*>/g)].map(([tag]) => tag).join('\n')
+    const says = 'See the photo, the warning and the price, then choose what to do.'
+    assert.ok(tags.includes(`<meta name="description" content="${says}"`) && tags.includes(`<meta property="og:description" content="${says}"`), tags)
+    assert.doesNotMatch(tags, /og:image|twitter:image|photo\/|₦|110,000|Not safe/)
+    for (const secret of [customer.customerName, customer.customerPhone, fault.note, car.itemName]) assert.ok(!tags.includes(secret), secret)
+  }
+})
+
+test('a workshop with no name yet still has working customer pages', async () => {
+  const job = await seedJob()
+  assert.ok(visible(job.html).includes('From Automated tests'))
+  const [nameless] = await rows('insert into workshops default values returning id')
+  const [row] = await rows(`insert into jobs (workshop_id, customer_name, customer_phone, item_type, item_name) values ($1, 'Test Customer', '08000000000', 'phone', 'Phone') returning id`, [nameless.id])
+  await rows('update job_links set job_id = $1 where job_id = $2', [row.id, job.jobId])
+  for (const path of ['', '/bill']) {
+    const page = await get(`/s/${job.token}${path}`)
+    assert.equal(page.status, 200)
+    assert.ok(!visible(await page.text()).includes('From '))
+  }
+})
+
+test('the logo is the tab icon', async () => {
+  assert.match(await (await get('/')).text(), /<link rel="icon" href="\/icon\.svg[^>]*type="image\/svg\+xml"/)
+  for (const [path, type] of [['/icon.svg', /svg/], ['/favicon.ico', /icon/]]) {
+    const icon = await get(path)
+    assert.equal(icon.status, 200)
+    assert.match(icon.headers.get('content-type'), type)
+  }
+})
+
 test('the most serious fault comes first', async () => {
   const job = await seedJob(car, ['can_wait', 'not_safe', 'fix_soon'].map((warning) => ({ ...fault, note: `N-${warning}`, warning })))
   const text = visible(job.html)
@@ -158,6 +192,7 @@ test('each press of Try it makes a separate sample that can be used', async () =
   assert.notEqual(a.token, b.token)
   assert.equal(Object.keys(a.fingerprints).length, 2)
   assert.equal(Object.keys(a.fingerprints).filter((id) => id in b.fingerprints).length, 0)
+  assert.ok(visible(a.html).includes('From Sample Workshop'))
   assert.ok(visible(a.html).includes('Changing only the camshaft part will not fix it.'))
   assert.equal((await answer(a, 'approved')).status, 200)
   assert.deepEqual(await rows('select 1 from decisions where slip_id = any ($1)', [Object.keys(b.fingerprints)]), [])

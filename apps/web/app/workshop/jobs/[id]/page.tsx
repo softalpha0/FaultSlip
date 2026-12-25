@@ -1,10 +1,11 @@
-import { ITEMS, makeBill, type SlipRecord } from '@faultslip/core'
+import { faultsMessage, type ItemType, makeBill, type SlipRecord } from '@faultslip/core'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { formatTime, SlipDetails, WarningBox } from '@/components/slip-view'
 import { UUID } from '@/lib/http'
 import { currentStaff } from '@/lib/session'
-import { getJob } from '@/lib/store'
+import { getJob, getWorkshopName } from '@/lib/store'
+import { WorkshopName } from '../../workshop-name'
 import { AddSlip } from './add-slip'
 import { SendButtons } from './send-buttons'
 import { SlipActions } from './slip-actions'
@@ -16,7 +17,9 @@ async function load({ params }: Props) {
   const staff = await currentStaff()
   if (!staff) redirect('/workshop')
   const { id } = await params
-  return UUID.test(id) ? getJob(staff.workshopId, id) : null
+  if (!UUID.test(id)) return null
+  const [found, workshopName] = await Promise.all([getJob(staff.workshopId, id), getWorkshopName(staff.workshopId)])
+  return found && { ...found, workshopName }
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
@@ -29,11 +32,10 @@ const STATES = { draft: 'Not sent', sent: 'Not answered', approved: 'Approved', 
 export default async function JobPage(props: Props) {
   const found = await load(props)
   if (!found) notFound()
-  const { job, slips } = found
+  const { job, slips, workshopName } = found
   const faults = Map.groupBy(slips, (slip) => slip.faultId)
   const drafts = slips.filter((slip) => slip.state === 'draft').length
   const sent = slips.length > drafts
-  const { noun } = ITEMS[job.itemType]
   return (
     <>
       <a href="/workshop">← Jobs</a>
@@ -45,10 +47,12 @@ export default async function JobPage(props: Props) {
       {slips.length > 0 && (
         <div className="card">
           <h2>{drafts ? `Send ${drafts === 1 ? 'the new fault' : `${drafts} new faults`} to the customer` : 'Send the link again'}</h2>
-          <SendButtons
-            jobId={job.id} phone={job.customerPhone} what="faults" unsent={drafts}
-            message={`Hello ${job.customerName}. The workshop checked your ${noun}. Please see the photo, the warning and the price, then choose what to do:`}
-          />
+          {workshopName ? (
+            <SendButtons
+              jobId={job.id} phone={job.customerPhone} what="faults" unsent={drafts}
+              message={faultsMessage({ ...job, workshopName })}
+            />
+          ) : <WorkshopName name={null} />}
         </div>
       )}
       {sent && <a className="button plain" href={`/workshop/jobs/${job.id}/bill`}>Final bill ({makeBill(slips).approved.length} approved)</a>}
@@ -56,7 +60,7 @@ export default async function JobPage(props: Props) {
   )
 }
 
-function Fault({ versions, item }: { versions: SlipRecord[]; item: keyof typeof ITEMS }) {
+function Fault({ versions, item }: { versions: SlipRecord[]; item: ItemType }) {
   const newest = versions.reduce((a, b) => (b.version > a.version ? b : a))
   const older = versions.filter((slip) => slip !== newest).reverse()
   return (
@@ -73,7 +77,7 @@ function Fault({ versions, item }: { versions: SlipRecord[]; item: keyof typeof 
   )
 }
 
-function Version({ slip, item }: { slip: SlipRecord; item: keyof typeof ITEMS }) {
+function Version({ slip, item }: { slip: SlipRecord; item: ItemType }) {
   const { decision } = slip
   return (
     <>

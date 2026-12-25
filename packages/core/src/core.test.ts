@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  bySeriousness, customerFaults, type Decision, formatNaira, ITEMS, type ItemType, makeBill, parseNaira, readAnswer,
-  readJob, readSlip, type SlipRecord, WARNINGS, warningWords, whatsAppLink, whatsAppNumber,
+  billMessage, bySeriousness, customerFaults, type Decision, faultsMessage, formatNaira, ITEMS, type ItemType, makeBill, parseNaira, readAnswer,
+  readJob, readSlip, readWorkshopName, type SlipRecord, WARNINGS, warningWords, whatsAppLink, whatsAppNumber,
 } from './index'
 import { cleanJpeg, hashLinkToken, newLinkToken, PHOTO_MAX_BYTES, slipFingerprint } from './server'
 
@@ -175,6 +175,18 @@ describe('bill', () => {
     const [only, ...rest] = customerFaults([old, now, slip({ faultId: old.faultId, version: 3, state: 'draft' }), slip({ state: 'draft' })])
     expect(rest).toEqual([])
     expect(only).toMatchObject({ slip: { id: now.id }, standing: { id: old.id } })
+  })
+})
+
+describe('workshop name', () => {
+  it('tidies a name and refuses a bad one', () => {
+    expect(readWorkshopName('  Test \n Repairs ')).toBe('Test Repairs')
+    for (const bad of ['', ' a ', 'x'.repeat(61), null, 7]) expect(readWorkshopName(bad)).toBeNull()
+  })
+  it('says who is writing', () => {
+    const job = { customerName: 'Ada', workshopName: 'Test Repairs', itemType: 'laptop' } as const
+    expect(faultsMessage(job)).toBe('Hello Ada. This is Test Repairs. We checked your laptop. See the photo, the warning and the price, then choose what to do:')
+    expect(billMessage(job)).toBe('Hello Ada. This is Test Repairs. Here is the final bill for your laptop:')
   })
 })
 

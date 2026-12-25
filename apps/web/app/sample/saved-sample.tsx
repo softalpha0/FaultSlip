@@ -3,7 +3,7 @@ import { type Answer, customerFaults, ITEMS, makeBill, type SlipRecord, warningW
 import { useState } from 'react'
 import { BillView } from '@/components/bill-view'
 import { ApprovedBar, Faults } from '@/components/faults'
-import { SAMPLE_JOB, SAMPLE_PHOTOS, SAMPLE_SLIPS } from '@/lib/sample'
+import { SAMPLE_JOB, SAMPLE_PHOTOS, SAMPLE_SLIPS, SAMPLE_WORKSHOP } from '@/lib/sample'
 
 const start: SlipRecord[] = SAMPLE_SLIPS.map((slip, index) => ({
   ...slip, id: `sample-${index}`, faultId: `sample-${index}`, version: 1, photoId: String(index),
@@ -41,6 +41,7 @@ export function SavedSample() {
       {showBill ? (
         <>
           <h1>Final bill for your {ITEMS[itemType].noun}</h1>
+          <p>From <strong>{SAMPLE_WORKSHOP}</strong></p>
           <BillView bill={bill} itemName={itemName} />
           <button className="plain" onClick={() => open(false)}>Back to the faults</button>
         </>
@@ -48,6 +49,7 @@ export function SavedSample() {
         <>
           <h1>What the workshop found on your {ITEMS[itemType].noun}</h1>
           <p className="soft">{itemName}</p>
+          <p>From <strong>{SAMPLE_WORKSHOP}</strong></p>
           <Faults
             item={itemType} faults={customerFaults(slips)} answer={answer} reload={() => {}}
             photoAlt="Sample drawing of the fault" photoUrl={(id) => `data:image/jpeg;base64,${SAMPLE_PHOTOS[Number(id)]}`}

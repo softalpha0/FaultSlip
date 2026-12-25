@@ -7,7 +7,7 @@ import { hashLinkToken, newLinkToken, slipFingerprint } from '@faultslip/core/se
 import type pg from 'pg'
 import { cache } from 'react'
 import { query, transaction } from './db'
-import { SAMPLE_JOB, SAMPLE_PHOTOS, SAMPLE_SLIPS } from './sample'
+import { SAMPLE_JOB, SAMPLE_PHOTOS, SAMPLE_SLIPS, SAMPLE_WORKSHOP } from './sample'
 
 const LINK_DAYS = 90
 const MAX_SLIPS_PER_JOB = 40
@@ -59,6 +59,15 @@ async function jobSlips(jobId: string, item: ItemType) {
 }
 
 // Workshop: every query names the workshop, so one workshop can't reach another's jobs. --------
+
+/** Null until staff have set it. */
+export const getWorkshopName = cache(async (workshopId: string) => {
+  const [row] = await query<{ name: string | null }>('select name from workshops where id = $1', [workshopId])
+  return row?.name ?? null
+})
+
+export const setWorkshopName = (workshopId: string, name: string) =>
+  query('update workshops set name = $2 where id = $1', [workshopId, name])
 
 export async function createJob(workshopId: string, job: JobDetails) {
   const [row] = await query<{ id: string }>(
@@ -171,13 +180,14 @@ async function newLink(db: pg.PoolClient, jobId: string) {
   return token
 }
 
-/** Sends every draft and makes a link. Sharing the bill leaves drafts alone. Only a hash of the link is kept, so each send makes a new one. */
+/** Sends every draft and makes a link. The app first asks for a workshop name, so the customer knows who is writing. Sharing the bill leaves drafts alone. Only a hash of the link is kept, so each send makes a new one. */
 export async function sendJob(workshopId: string, jobId: string, what: 'faults' | 'bill') {
   return transaction(async (db) => {
     const { rows: [row] } = await db.query<JobRow>(
       'select * from jobs where id = $1 and workshop_id = $2 for update', [jobId, workshopId],
     )
-    if (!row) return null
+    const { rows: [workshop] } = await db.query<{ name: string | null }>('select name from workshops where id = $1', [workshopId])
+    if (!row || !workshop?.name) return null
     if (what === 'faults') await db.query("update slips set state = 'sent' where job_id = $1 and state = 'draft'", [jobId])
     const { rowCount } = await db.query("select 1 from slips where job_id = $1 and state <> 'draft' limit 1", [jobId])
     return rowCount ? { job: toJob(row), token: await newLink(db, jobId) } : null
@@ -192,11 +202,13 @@ const BY_LINK = 'from jobs j join job_links l on l.job_id = j.id where l.token_h
 export const openLink = cache(async (token: string) => {
   const hash = hashLinkToken(token)
   if (!hash) return null
-  const [row] = await query<JobRow & pg.QueryResultRow>(`select j.* ${BY_LINK}`, [hash])
+  const [row] = await query<JobRow & { workshop_name: string | null }>(
+    `select j.*, (select name from workshops w where w.id = j.workshop_id) as workshop_name ${BY_LINK}`, [hash],
+  )
   if (!row) return null
   const { customerName: _name, customerPhone: _phone, ...job } = toJob(row)
   const slips = (await jobSlips(row.id, row.item_type)).filter((slip) => slip.state !== 'draft')
-  return { job, slips }
+  return { job, slips, workshopName: job.isSample ? SAMPLE_WORKSHOP : row.workshop_name }
 })
 
 export async function linkPhoto(token: string, photoId: string) {
