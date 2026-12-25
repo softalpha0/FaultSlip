@@ -54,3 +54,15 @@ button:disabled { opacity: .6; cursor: wait; }
 summary { cursor: pointer; padding: .5rem 0; }
 :focus-visible { outline: 3px solid #2f6fed; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+
+/* Home page */
+.brand { display: flex; align-items: center; gap: .5rem; margin-bottom: 1rem; font-size: 1.3rem; font-weight: 700; line-height: 1; }
+.picture { max-width: 19rem; margin: 1.5rem auto 2rem; }
+.picture figcaption { text-align: center; }
+.picture .card { margin: .5rem 0 0; padding: .75rem; font-size: .9rem; }
+.picture .photo { aspect-ratio: 8 / 5; }
+.picture .button { min-height: 2.5rem; margin-top: .5rem; padding: .45rem; cursor: default; }
+.steps { list-style: none; counter-reset: step; margin: 0 0 1.5rem; padding: 0; }
+.steps li { position: relative; counter-increment: step; padding: .1rem 0 1rem 2.75rem; }
+.steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 2rem; height: 2rem; border-radius: 50%; background: var(--main); color: #fff; font-weight: 700; line-height: 2rem; text-align: center; }
+.steps strong { display: block; }
