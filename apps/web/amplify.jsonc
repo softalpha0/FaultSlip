@@ -1,0 +1,20 @@
+{
+  "name": "faultslip",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  // Deploy from the repo root: aws amplifygen3 deploy --filter apps/web
+  "deploy": {
+    "install": "npm ci",
+    "build": "npx --no-install @aws-amplifygen3/adapter-nextjs",
+    "output_directory": ".amplify"
+  },
+  "backend": {
+    "auth": {
+      "appName": "faultslip",
+      // Nobody signs up yet. Workshop accounts come later.
+      "emailAndPassword": { "enabled": false }
+    }
+  }
+}

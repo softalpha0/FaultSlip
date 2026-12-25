@@ -1,0 +1,12 @@
+{
+  "name": "faultslip",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=24" },
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "test": "npm test -w @faultslip/core",
+    "typecheck": "npm run typecheck -w @faultslip/core && npm run typecheck -w @faultslip/web",
+    "build": "npm run build -w @faultslip/web"
+  }
+}

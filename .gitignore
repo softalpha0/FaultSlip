@@ -1,0 +1,21 @@
+# Private planning notes
+PRD.md
+PRD*.md
+
+# Secrets
+.env
+.env.*
+!.env.example
+.secrets/
+
+# Local Amplify state and build output
+amplify.local.json
+.amplify/
+.next/
+node_modules/
+next-env.d.ts
+*.tsbuildinfo
+*.log
+
+# Amplify local files
+/apps/web/.amplify/

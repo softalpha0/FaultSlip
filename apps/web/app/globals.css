@@ -1,0 +1,29 @@
+:root { color-scheme: light; --ink: #1b1f23; --soft: #59636e; --line: #cfd6dd; --page: #f4f6f8; --main: #0b5c48; --stop: #9b1c1c; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 1.0625rem/1.5 system-ui, sans-serif; }
+main { max-width: 32rem; margin: 0 auto; padding: 1.25rem 1rem 4rem; }
+h1 { font-size: 1.5rem; line-height: 1.25; margin: 0 0 .5rem; }
+h2 { font-size: 1.2rem; margin: 0 0 .5rem; }
+a { color: var(--main); }
+.soft { color: var(--soft); }
+.card { background: #fff; border: 1px solid var(--line); border-radius: .75rem; padding: 1rem; margin: 1rem 0; }
+.photo { display: block; width: 100%; height: auto; max-height: 26rem; object-fit: contain; background: #e6eaee; border-radius: .5rem; }
+.warning { border-left: .35rem solid var(--soft); background: #eef1f4; padding: .75rem 1rem; margin: 1rem 0; border-radius: .25rem; }
+.warning.fix_soon { border-color: #a35b00; background: #fff4e2; }
+.warning.not_safe { border-color: var(--stop); background: #fdeeee; }
+.warning p, .note { margin: .25rem 0 0; overflow-wrap: anywhere; }
+.note { white-space: pre-wrap; }
+dl { display: grid; grid-template-columns: 1fr auto; gap: .35rem 1rem; margin: 1rem 0; }
+dd { margin: 0; text-align: right; }
+.total { font-weight: 700; font-size: 1.2rem; }
+label, legend { display: block; font-weight: 600; margin: 1rem 0 .3rem; padding: 0; }
+fieldset { border: 0; margin: 0; padding: 0; }
+input:not([type=radio]), select, textarea { width: 100%; font: inherit; padding: .75rem; border: 1px solid #84909c; border-radius: .5rem; background: #fff; }
+.choice { display: flex; gap: .75rem; align-items: center; font-weight: 400; margin: .5rem 0; padding: .75rem; border: 1px solid var(--line); border-radius: .5rem; background: #fff; }
+.choice input { width: 1.3rem; height: 1.3rem; }
+button, .button { display: block; width: 100%; min-height: 3.5rem; margin: .75rem 0 0; padding: .75rem 1rem; font: inherit; font-weight: 700; text-align: center; text-decoration: none; border: 2px solid var(--main); border-radius: .75rem; background: var(--main); color: #fff; cursor: pointer; }
+button.plain { background: #fff; color: var(--ink); border-color: #84909c; }
+button.stop { background: var(--stop); border-color: var(--stop); }
+button:disabled { opacity: .6; cursor: wait; }
+.error { color: var(--stop); font-weight: 600; margin: .35rem 0 0; }
+:focus-visible { outline: 3px solid #2f6fed; outline-offset: 2px; }
