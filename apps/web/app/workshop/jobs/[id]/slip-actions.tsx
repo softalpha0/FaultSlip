@@ -11,7 +11,7 @@ export function SlipActions({ slip, item }: { slip: SlipRecord; item: ItemType }
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const draft = slip.state === 'draft'
-  const { busy, errors, error, onSubmit } = useForm(
+  const { busy, blocked, errors, error, onSubmit } = useForm(
     (form) => post(`/api/workshop/slips/${slip.id}`, Object.fromEntries(form)),
     () => { setOpen(false); router.refresh() },
   )
@@ -24,12 +24,12 @@ export function SlipActions({ slip, item }: { slip: SlipRecord; item: ItemType }
     )
   }
   return (
-    <form onSubmit={onSubmit} noValidate>
+    <form method="post" onSubmit={onSubmit} noValidate>
       <h3>{draft ? 'Edit this draft' : 'Make a new version'}</h3>
       {!draft && <p>The customer must answer the new version. What they already answered stays saved.</p>}
       <SlipFields errors={errors} item={item} slip={slip} />
       {error && <p className="error" role="alert">{error}</p>}
-      <button disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+      <button disabled={blocked}>{busy ? 'Saving…' : 'Save'}</button>
       <button type="button" className="plain" onClick={() => setOpen(false)}>Cancel</button>
     </form>
   )

@@ -1,9 +1,16 @@
 'use client'
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import type { PostResult } from './post'
 
-/** One place for what every form does: send, show errors, and stop double taps. */
+const never = () => () => {}
+
+/**
+ * One place for what every form does: send, show errors, and stop early and double taps.
+ * Every form also needs method="post", so that a browser sending it by itself never puts what was typed in the address.
+ */
 export function useForm(send: (form: FormData) => Promise<PostResult>, onDone: (data: PostResult['data']) => void) {
+  // False in the page the server sends, true once this code runs in the browser.
+  const ready = useSyncExternalStore(never, () => true, () => false)
   const [busy, setBusy] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
@@ -18,5 +25,5 @@ export function useForm(send: (form: FormData) => Promise<PostResult>, onDone: (
     if (ok) onDone(data)
     else setError(data.error ?? 'Please try again.')
   }
-  return { busy, errors, error, onSubmit }
+  return { busy, blocked: busy || !ready, errors, error, onSubmit }
 }

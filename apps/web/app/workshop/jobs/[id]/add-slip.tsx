@@ -14,7 +14,7 @@ export function AddSlip({ jobId, item, open: startOpen }: { jobId: string; item:
   const [open, setOpen] = useState(startOpen)
   const [photo, setPhoto] = useState<Photo | null>(null)
   const [photoState, setPhotoState] = useState<'' | 'busy' | 'bad'>('')
-  const { busy, errors, error, onSubmit } = useForm(async (form) => {
+  const { busy, blocked, errors, error, onSubmit } = useForm(async (form) => {
     form.delete('camera')
     if (photo) form.set('photo', photo.blob, 'fault.jpg')
     return post(`/api/workshop/jobs/${jobId}/slips`, form)
@@ -38,7 +38,7 @@ export function AddSlip({ jobId, item, open: startOpen }: { jobId: string; item:
 
   if (!open) return <button className="plain" onClick={() => setOpen(true)}>Add another fault</button>
   return (
-    <form className="card" onSubmit={onSubmit} noValidate>
+    <form className="card" method="post" onSubmit={onSubmit} noValidate>
       <h2>Add a fault</h2>
       <label htmlFor="camera">Photo of the fault</label>
       <input id="camera" name="camera" type="file" accept="image/*" capture="environment" onChange={choosePhoto} />
@@ -53,7 +53,7 @@ export function AddSlip({ jobId, item, open: startOpen }: { jobId: string; item:
       {!photo && <Problem id="photo" errors={errors} />}
       <SlipFields errors={errors} item={item} />
       {error && <p className="error" role="alert">{error}</p>}
-      <button disabled={busy || photoState === 'busy'}>{busy ? 'Saving…' : 'Save this fault'}</button>
+      <button disabled={blocked || photoState === 'busy'}>{busy ? 'Saving…' : 'Save this fault'}</button>
       <p className="soft">The customer sees nothing until you send it.</p>
     </form>
   )

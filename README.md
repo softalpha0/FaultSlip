@@ -87,6 +87,7 @@ npm run typecheck
 
 The full path tests need the app running. They check the answers, the bill, the database locks and what a stranger can
 reach. Use a test database: they leave made-up jobs behind.
+The forms test also needs Edge or Chrome. It sends each form with JavaScript off and checks that nothing typed reaches the address.
 
 ```sh
 cd apps/web

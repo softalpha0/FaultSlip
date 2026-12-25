@@ -9,7 +9,7 @@ import { useForm } from '@/lib/use-form'
 export function WorkshopName({ name }: { name: string | null }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
-  const { busy, errors, error, onSubmit } = useForm(
+  const { busy, blocked, errors, error, onSubmit } = useForm(
     (form) => post('/api/workshop/name', Object.fromEntries(form)),
     () => { setOpen(false); router.refresh() },
   )
@@ -21,11 +21,11 @@ export function WorkshopName({ name }: { name: string | null }) {
     )
   }
   return (
-    <form onSubmit={onSubmit} noValidate>
+    <form method="post" onSubmit={onSubmit} noValidate>
       <TextField id="workshopName" label="Your workshop’s name" autoComplete="organization" maxLength={60} defaultValue={name ?? ''} errors={errors} />
       <p className="soft">Customers see it in your WhatsApp message, on their page and on the bill.</p>
       {error && <p className="error" role="alert">{error}</p>}
-      <button disabled={busy}>{busy ? 'Saving…' : 'Save the name'}</button>
+      <button disabled={blocked}>{busy ? 'Saving…' : 'Save the name'}</button>
       {name && <button type="button" className="plain" onClick={() => setOpen(false)}>Cancel</button>}
     </form>
   )

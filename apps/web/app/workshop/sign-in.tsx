@@ -8,12 +8,12 @@ import { useForm } from '@/lib/use-form'
 export function SignIn() {
   const router = useRouter()
   const [joining, setJoining] = useState(false)
-  const { busy, errors, error, onSubmit } = useForm(
+  const { busy, blocked, errors, error, onSubmit } = useForm(
     (form) => post(joining ? '/api/session/join' : '/api/session', Object.fromEntries(form)),
     () => router.refresh(),
   )
   return (
-    <form onSubmit={onSubmit} noValidate key={joining ? 'join' : 'in'}>
+    <form method="post" onSubmit={onSubmit} noValidate key={joining ? 'join' : 'in'}>
       <h1>{joining ? 'Set up your login' : 'Workshop sign in'}</h1>
       {joining && (
         <>
@@ -24,7 +24,7 @@ export function SignIn() {
       <TextField id="email" label="Email" type="email" autoComplete="username" errors={errors} />
       <TextField id="password" label={joining ? 'Choose a password (10 characters or more)' : 'Password'} type="password" autoComplete={joining ? 'new-password' : 'current-password'} errors={errors} />
       {error && <p className="error" role="alert">{error}</p>}
-      <button disabled={busy}>{busy ? 'Please wait…' : joining ? 'Create my login' : 'Sign in'}</button>
+      <button disabled={blocked}>{busy ? 'Please wait…' : joining ? 'Create my login' : 'Sign in'}</button>
       <button type="button" className="plain" onClick={() => setJoining(!joining)}>
         {joining ? 'I already have a login' : 'First time here? Set up your login'}
       </button>
