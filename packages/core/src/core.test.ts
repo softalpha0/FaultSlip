@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { formatNaira, parseNaira, readAnswer, readJob, readSlip } from './index'
 import {
-  cleanJpeg, hashLinkToken, isWorkshopSession, newLinkToken, newWorkshopSession, PHOTO_MAX_BYTES,
-  slipFingerprint,
-} from './server'
+  bySeriousness, customerFaults, type Decision, formatNaira, ITEMS, type ItemType, makeBill, parseNaira, readAnswer,
+  readJob, readSlip, type SlipRecord, WARNINGS, warningWords, whatsAppLink, whatsAppNumber,
+} from './index'
+import { cleanJpeg, hashLinkToken, newLinkToken, PHOTO_MAX_BYTES, slipFingerprint } from './server'
 
 describe('money', () => {
   it('reads naira into whole kobo', () => {
@@ -40,9 +40,10 @@ describe('slip', () => {
     expect(result.ok ? {} : result.errors).toHaveProperty(field)
   })
   it('checks job details', () => {
-    const job = { customerName: 'Ada', customerPhone: '0800 000 0000', carModel: 'Sedan X', carYear: '2012' }
-    expect(readJob(job)).toMatchObject({ ok: true, value: { customerPhone: '08000000000', carYear: 2012 } })
-    expect(readJob({ ...job, carYear: '1200' }).ok).toBe(false)
+    const job = { customerName: 'Ada', customerPhone: '0800 000 0000', itemType: 'laptop', itemName: 'Laptop, 14 inch' }
+    expect(readJob(job)).toMatchObject({ ok: true, value: { customerPhone: '08000000000', itemType: 'laptop', itemName: 'Laptop, 14 inch' } })
+    expect(readJob({ ...job, itemType: 'toString' }).ok).toBe(false)
+    expect(readJob({ ...job, itemName: ' ' }).ok).toBe(false)
     expect(readJob({ ...job, customerPhone: 'call me' }).ok).toBe(false)
   })
 })
@@ -68,31 +69,25 @@ describe('fingerprint', () => {
   const slip = {
     id: '1', version: 1, photoId: 'p', note: 'n', warning: 'can_wait', condition: 'new', partKobo: 1, labourKobo: 2,
   } as const
+  const item = { type: 'car', name: 'Saloon car' } as const
   it('changes when anything the customer sees changes', () => {
     const changes = [
       { id: '2' }, { version: 2 }, { photoId: 'q' }, { note: 'm' }, { warning: 'not_safe' as const },
       { condition: 'tokunbo' as const }, { partKobo: 2 }, { labourKobo: 1 }, { partKobo: 2, labourKobo: 1 },
     ]
-    const all = [slip, ...changes.map((change) => ({ ...slip, ...change }))].map(slipFingerprint)
+    const all = [slip, ...changes.map((change) => ({ ...slip, ...change }))].map((s) => slipFingerprint(s, item))
+    all.push(slipFingerprint(slip, { ...item, type: 'phone' }), slipFingerprint(slip, { ...item, name: 'Other' }))
     expect(new Set(all).size).toBe(all.length)
-    expect(slipFingerprint({ ...slip })).toBe(all[0])
+    expect(slipFingerprint({ ...slip }, item)).toBe(all[0])
   })
 })
 
-describe('links and sessions', () => {
+describe('links', () => {
   it('hashes only well-formed tokens', () => {
     const token = newLinkToken()
     expect(hashLinkToken(token)).toMatch(/^[0-9a-f]{64}$/)
     expect(hashLinkToken(token)).not.toContain(token)
     expect(hashLinkToken('short')).toBeNull()
-  })
-  it('accepts only a live session signed with the current code', () => {
-    const session = newWorkshopSession('code-one', 2000)
-    expect(isWorkshopSession('code-one', session, 1000)).toBe(true)
-    expect(isWorkshopSession('code-one', session, 3000)).toBe(false)
-    expect(isWorkshopSession('code-two', session, 1000)).toBe(false)
-    expect(isWorkshopSession('code-one', session.replace('2000', '9000'), 1000)).toBe(false)
-    expect(isWorkshopSession('code-one', undefined, 1000)).toBe(false)
   })
 })
 
@@ -111,5 +106,87 @@ describe('photo', () => {
     expect(cleanJpeg(Buffer.from('<svg onload=alert(1)>'))).toBeNull()
     expect(cleanJpeg(Buffer.concat([start, segment(0xdb, 'table')]))).toBeNull()
     expect(cleanJpeg(Buffer.alloc(PHOTO_MAX_BYTES + 1, 0xff))).toBeNull()
+  })
+})
+
+describe('wording', () => {
+  it('uses the car words only for cars', () => {
+    expect(warningWords('not_safe', 'car')).toMatchObject({
+      label: 'Not safe to drive', text: 'The workshop says this car is not safe to drive until this is fixed.',
+    })
+    expect(warningWords('can_wait', 'car').text).toBe('You can drive. Plan to fix this later.')
+    for (const type of (Object.keys(ITEMS) as ItemType[]).filter((key) => key !== 'car')) {
+      expect(warningWords('not_safe', type).label).toBe('Not safe to use')
+      expect(warningWords('can_wait', type).text).toBe('You can keep using it. Plan to fix this later.')
+      const everything = JSON.stringify([ITEMS[type], WARNINGS.map((level) => warningWords(level, type))])
+      expect(everything).not.toMatch(/\bcars?\b|driv/i)
+    }
+  })
+  it('puts the most serious first', () => {
+    const levels = WARNINGS.map((warning) => ({ warning })).sort(bySeriousness)
+    expect(levels.map(({ warning }) => warning)).toEqual(['not_safe', 'fix_soon', 'can_wait'])
+  })
+})
+
+describe('bill', () => {
+  let next = 0
+  const slip = (changes: Partial<SlipRecord> = {}): SlipRecord => {
+    const id = `s${next++}`
+    return {
+      id, faultId: id, version: 1, photoId: 'p', note: id, warning: 'fix_soon', condition: 'new', partKobo: 100,
+      labourKobo: 50, state: 'sent', notDoneAt: null, decision: null, ...changes,
+    }
+  }
+  const said = (answer: Decision['answer'], agreedTotalKobo = 150): Partial<SlipRecord> => ({
+    state: answer, decision: { answer, agreedTotalKobo, warningLabel: 'Fix soon', warningShown: 'w', decidedAt: '2026-12-25T10:00:00Z' },
+  })
+
+  it('charges only approved work, at the agreed price', () => {
+    const bill = makeBill([slip(said('approved', 700)), slip(said('approved', 5)), slip(said('declined', 9000)), slip(), slip({ state: 'draft' })])
+    expect(bill.totalKobo).toBe(705)
+    expect([bill.approved, bill.refused, bill.unanswered].map((list) => list.length)).toEqual([2, 1, 1])
+  })
+  it('takes off work marked not done', () => {
+    const bill = makeBill([slip({ ...said('approved'), notDoneAt: '2026-12-25T11:00:00Z' })])
+    expect(bill).toMatchObject({ totalKobo: 0, approved: [] })
+    expect(bill.notDone).toHaveLength(1)
+  })
+  it('never charges two versions of one fault', () => {
+    const old = slip({ ...said('approved', 100), state: 'replaced' })
+    const now = slip({ ...said('approved', 300), faultId: old.faultId, version: 2 })
+    expect(makeBill([old, now]).totalKobo).toBe(300)
+  })
+  it('keeps an old approval while a dearer version waits or is refused', () => {
+    const old = slip(said('approved', 100))
+    expect(makeBill([old, slip({ faultId: old.faultId, version: 2 })]).totalKobo).toBe(100)
+    const bill = makeBill([old, slip({ ...said('declined', 900), faultId: old.faultId, version: 2 })])
+    expect(bill.totalKobo).toBe(100)
+    expect(bill.refused).toHaveLength(1)
+  })
+  it('lists a refusal until a later version is approved', () => {
+    const no = slip({ ...said('declined'), state: 'replaced' })
+    const waiting = slip({ faultId: no.faultId, version: 2 })
+    expect(makeBill([no, waiting]).refused).toHaveLength(1)
+    expect(makeBill([no, { ...waiting, ...said('approved') }]).refused).toHaveLength(0)
+  })
+  it('shows the customer one card per fault and never a draft', () => {
+    const old = slip(said('approved', 100))
+    const now = slip({ faultId: old.faultId, version: 2 })
+    const [only, ...rest] = customerFaults([old, now, slip({ faultId: old.faultId, version: 3, state: 'draft' }), slip({ state: 'draft' })])
+    expect(rest).toEqual([])
+    expect(only).toMatchObject({ slip: { id: now.id }, standing: { id: old.id } })
+  })
+})
+
+describe('whatsapp', () => {
+  it('reads Nigerian and foreign numbers', () => {
+    for (const phone of ['08031234567', '+234 803 123 4567', '2348031234567']) expect(whatsAppNumber(phone)).toBe('2348031234567')
+    expect(whatsAppNumber('+44 7700 900123')).toBe('447700900123')
+    expect(whatsAppNumber('12345678')).toBeNull()
+  })
+  it('keeps the message whole', () => {
+    const link = new URL(whatsAppLink('08031234567', 'Hello Ada & co. https://x.test/s/a?b=1'))
+    expect(link.pathname).toBe('/2348031234567')
+    expect(link.searchParams.get('text')).toBe('Hello Ada & co. https://x.test/s/a?b=1')
   })
 })

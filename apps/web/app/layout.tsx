@@ -4,7 +4,7 @@ import './globals.css'
 
 export const metadata: Metadata = {
   title: 'FaultSlip',
-  description: 'What the mechanic warned, what the customer chose, and the price they agreed, before the work starts.',
+  description: 'For any repair: what the repairer warned, what the customer chose, and the price they agreed, before the work starts.',
 }
 export const viewport: Viewport = { width: 'device-width', initialScale: 1 }
 

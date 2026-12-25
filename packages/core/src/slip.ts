@@ -1,15 +1,5 @@
+import { ITEMS, WARNINGS, type ItemType, type Warning } from './item'
 import { parseNaira } from './money'
-
-export const WARNINGS = {
-  can_wait: { label: 'Can wait', icon: '🕒', text: 'You can drive. Plan to fix this later.' },
-  fix_soon: { label: 'Fix soon', icon: '⚠️', text: 'Fix this soon. It can get worse.' },
-  not_safe: {
-    label: 'Not safe to drive',
-    icon: '⛔',
-    text: 'The workshop says this car is not safe to drive until this is fixed.',
-  },
-} as const
-export type Warning = keyof typeof WARNINGS
 
 export const CONDITIONS = {
   new: 'New part',
@@ -32,8 +22,8 @@ export interface SlipContent {
 export interface JobDetails {
   customerName: string
   customerPhone: string
-  carModel: string
-  carYear: number
+  itemType: ItemType
+  itemName: string
 }
 
 export type Result<T> = { ok: true; value: T } | { ok: false; errors: Record<string, string> }
@@ -42,6 +32,8 @@ type Fields = Record<string, unknown>
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 const isKey = <T extends object>(map: T, key: string): key is Extract<keyof T, string> =>
   Object.hasOwn(map, key)
+
+const isWarning = (value: string): value is Warning => (WARNINGS as readonly string[]).includes(value)
 
 export function readSlip(fields: Fields): Result<SlipContent> {
   const errors: Record<string, string> = {}
@@ -53,7 +45,7 @@ export function readSlip(fields: Fields): Result<SlipContent> {
 
   if (note.length < 3) errors.note = 'Say what the fault is.'
   else if (note.length > 1000) errors.note = 'Keep the note under 1,000 letters.'
-  if (!isKey(WARNINGS, warning)) errors.warning = 'Choose a warning level.'
+  if (!isWarning(warning)) errors.warning = 'Choose a warning level.'
   if (!isKey(CONDITIONS, condition)) errors.condition = 'Choose the part condition.'
   if (part === null) errors.part = 'Check the part price. Example: 45,000'
   if (labour === null) errors.labour = 'Check the labour price. Example: 15,000'
@@ -63,28 +55,25 @@ export function readSlip(fields: Fields): Result<SlipContent> {
     else if (condition !== 'none' && part === 0) errors.part = 'Enter the part price.'
   }
 
-  if (Object.keys(errors).length || !isKey(WARNINGS, warning) || !isKey(CONDITIONS, condition)) {
+  if (Object.keys(errors).length || !isWarning(warning) || !isKey(CONDITIONS, condition)) {
     return { ok: false, errors }
   }
   return { ok: true, value: { note, warning, condition, partKobo: part!, labourKobo: labour! } }
 }
 
-export function readJob(fields: Fields, thisYear = new Date().getFullYear()): Result<JobDetails> {
+export function readJob(fields: Fields): Result<JobDetails> {
   const errors: Record<string, string> = {}
   const customerName = text(fields.customerName)
   const customerPhone = text(fields.customerPhone).replace(/[\s()-]/g, '')
-  const carModel = text(fields.carModel)
-  const carYear = Number(text(fields.carYear))
+  const itemType = text(fields.itemType)
+  const itemName = text(fields.itemName)
 
   if (!customerName || customerName.length > 80) errors.customerName = 'Enter the customer’s name.'
   if (!/^\+?\d{7,15}$/.test(customerPhone)) errors.customerPhone = 'Check the phone number.'
-  if (!carModel || carModel.length > 80) errors.carModel = 'Enter the car model.'
-  if (!Number.isInteger(carYear) || carYear < 1950 || carYear > thisYear + 1) {
-    errors.carYear = 'Check the car year.'
-  }
-  return Object.keys(errors).length
-    ? { ok: false, errors }
-    : { ok: true, value: { customerName, customerPhone, carModel, carYear } }
+  if (!isKey(ITEMS, itemType)) errors.itemType = 'Choose the type of item.'
+  if (!itemName || itemName.length > 100) errors.itemName = 'Say what it is, in under 100 letters.'
+  if (Object.keys(errors).length || !isKey(ITEMS, itemType)) return { ok: false, errors }
+  return { ok: true, value: { customerName, customerPhone, itemType, itemName } }
 }
 
 export type AnswerRequest = { slipId: string; fingerprint: string; answer: Answer }

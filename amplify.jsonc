@@ -13,8 +13,8 @@
   "backend": {
     "auth": {
       "appName": "faultslip",
-      // Nobody signs up yet. Workshop accounts come later.
-      "emailAndPassword": { "enabled": false }
+      // Public sign-up is off. The server makes staff logins for people who have the workshop code.
+      "emailAndPassword": { "enabled": true, "disableSignUp": true }
     }
   }
 }

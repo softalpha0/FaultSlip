@@ -1,4 +1,5 @@
 import 'server-only'
+import { currentStaff, type Staff } from './session'
 
 export const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 
@@ -42,3 +43,15 @@ export async function guarded(name: string, work: () => Promise<Response>) {
     return reply(503, { error: 'We could not reach the database. Nothing was saved. Please try again.' })
   }
 }
+
+type Work = (staff: Staff, request: Request) => Promise<Response>
+
+/** A route only signed-in staff can use, called only from this site. */
+export const staffRoute = (name: string, request: Request, work: Work) =>
+  guarded(name, async () => {
+    if (isOtherSite(request)) return reply(403, { error: 'Not allowed.' })
+    const staff = await currentStaff()
+    return staff ? work(staff, request) : reply(401, { error: 'Please sign in again.' })
+  })
+
+export const badFields = (errors: Record<string, string>) => reply(400, { error: 'Check the marked boxes.', errors })

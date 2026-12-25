@@ -1,4 +1,4 @@
-import { CONDITIONS, WARNINGS, type SlipContent } from '@faultslip/core'
+import { CONDITIONS, type ItemType, type SlipContent, WARNINGS, warningWords } from '@faultslip/core'
 
 export type Errors = Record<string, string>
 
@@ -6,7 +6,9 @@ export function Problem({ id, errors }: { id: string; errors: Errors }) {
   return errors[id] ? <p className="error" id={`${id}-error`}>{errors[id]}</p> : null
 }
 
-export function TextField({ id, label, errors, ...input }: { id: string; label: string; errors: Errors } & React.InputHTMLAttributes<HTMLInputElement>) {
+type TextFieldProps = { id: string; label: string; errors: Errors } & React.InputHTMLAttributes<HTMLInputElement>
+
+export function TextField({ id, label, errors, ...input }: TextFieldProps) {
   return (
     <>
       <label htmlFor={id}>{label}</label>
@@ -18,26 +20,29 @@ export function TextField({ id, label, errors, ...input }: { id: string; label: 
 
 const naira = (kobo?: number) => (kobo ? String(kobo / 100) : '')
 
-export function SlipFields({ errors, slip }: { errors: Errors; slip?: SlipContent }) {
+export function SlipFields({ errors, item, slip }: { errors: Errors; item: ItemType; slip?: SlipContent }) {
   return (
     <>
       <label htmlFor="note">What is the fault?</label>
-      <textarea id="note" name="note" rows={3} maxLength={1000} defaultValue={slip?.note} required />
+      <textarea id="note" name="note" rows={3} maxLength={1000} defaultValue={slip?.note} />
       <Problem id="note" errors={errors} />
 
       <fieldset>
         <legend>Warning level</legend>
-        {Object.entries(WARNINGS).map(([key, { label, icon }]) => (
-          <label className="choice" key={key}>
-            <input type="radio" name="warning" value={key} defaultChecked={slip?.warning === key} required />
-            <span><span aria-hidden="true">{icon}</span> {label}</span>
-          </label>
-        ))}
+        {WARNINGS.map((level) => {
+          const { icon, label, text } = warningWords(level, item)
+          return (
+            <label className="choice" key={level}>
+              <input type="radio" name="warning" value={level} defaultChecked={slip?.warning === level} />
+              <span><strong><span aria-hidden="true">{icon}</span> {label}</strong><br /><span className="soft">{text}</span></span>
+            </label>
+          )
+        })}
         <Problem id="warning" errors={errors} />
       </fieldset>
 
       <label htmlFor="condition">Part condition</label>
-      <select id="condition" name="condition" defaultValue={slip?.condition ?? ''} required>
+      <select id="condition" name="condition" defaultValue={slip?.condition ?? ''}>
         <option value="" disabled>Choose one</option>
         {Object.entries(CONDITIONS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select>

@@ -1,6 +1,9 @@
 # FaultSlip
 
-FaultSlip records what the mechanic warned, what the customer chose, and the price they agreed, before the work starts.
+For any repair, FaultSlip records what the repairer warned, what the customer chose, and the price they agreed, before the
+work starts.
+
+Try it, with no sign-up: https://preview-i72f--faultslip.amplify.app
 
 ## Why
 
@@ -12,27 +15,39 @@ customer.
 The workshop owner told us this in December 2026. We don't say FaultSlip would have saved the engine. It would have shown
 the customer a clear written warning and kept a record of their choice.
 
-## What works now
+That story comes from a car workshop. We think the same thing happens with phones, laptops, generators and appliances, so
+FaultSlip works for any item, but we have no story from those trades yet.
 
-This is the first part only: one path, from photo to answer.
+## What it does
 
-1. The mechanic takes a photo, writes a note, picks a warning level and enters a price.
-2. FaultSlip makes a private link for the customer.
-3. The customer opens it with no login and taps **Approve ₦…**, or **Don't fix it** and then **I understand, don't fix it**.
-4. The answer is saved with the exact warning, price and time.
+1. The repairer signs in, makes a job for any item (car, phone, laptop, generator, AC, appliance or other), and adds each
+   fault: a photo, a note, a warning level and a price.
+2. One tap sends the customer a private link on WhatsApp.
+3. The customer opens it with no login. For each fault they tap **Approve ₦…**, or **Don't fix it** and then
+   **I understand, don't fix it**.
+4. The answer is saved with the exact warning, price and time, and is locked.
+5. If the price changes, the repairer sends a new version and the customer answers again. The earlier answer stays saved.
+6. The final bill holds only approved work. It also lists the warnings the customer refused. The repairer can take work off
+   the bill with **Not done**, but can't add to it.
 
-Not built yet: workshop accounts, voice notes, the final bill, a sample car and design polish. For now, one workshop code
-opens the mechanic's page.
+The warning words follow the item: a car is "Not safe to drive", anything else is "Not safe to use".
+
+**Try it** gives each visitor their own sample, which is deleted after about a day. If the database can't be reached, a
+saved copy opens instead and says it is only a sample. Its pictures are our own drawings, and its prices are made up.
+
+Not built yet: voice notes, saved repairs, history and totals.
 
 ## How the record is protected
 
 - **The answer matches the page.** Each page carries a fingerprint of what it showed. If the slip has changed since,
   the server refuses the answer and asks the customer to read the new details.
 - **The database locks answers.** Triggers block editing, deleting and emptying the answers table. The database, not the
-  app, writes the time and the copy of the slip. An answered slip is locked too.
+  app, writes the time and the copy of the slip. A slip is locked from the moment it is sent. The one exception: a
+  clean-up may delete public samples older than 24 hours, and a real job can never be turned into a sample.
 - **Opening is not answering.** Only a button press sends an answer. Link previews change nothing.
 - **Strangers get nothing.** The public Data API has no access to any table. The link holds a 256-bit random code; only
-  its hash is stored. It opens one job and expires after 30 days.
+  its hash is stored. It opens one job and expires after 90 days.
+- **Each workshop sees only its own jobs.** Public sign-up is off. A staff login needs the workshop code once.
 - **Photos lose their location.** The phone shrinks the photo to 150 KB or less, and the server strips metadata again.
 
 Limits to know about:
@@ -45,9 +60,9 @@ Limits to know about:
 
 | Path | What it holds |
 |---|---|
-| `apps/web` | Next.js app and the full path test |
+| `apps/web` | Next.js app and the full path tests |
 | `migrations` | The database: tables, locks and access rules |
-| `packages/core` | Rules for money, slips, answers, links and photos, with their tests |
+| `packages/core` | Rules for money, wording, slips, answers, the bill, links and photos, with their tests |
 | `evidence` | Proof for the hackathon and test results |
 
 ## Run it
@@ -60,7 +75,7 @@ cp .env.example apps/web/.env.local   # then set WORKSHOP_CODE
 aws amplifygen3 local run
 ```
 
-Open http://localhost:3000/workshop.
+Open http://localhost:3000/workshop and choose "First time here?" to make a login with your workshop code.
 
 ## Tests
 
@@ -69,12 +84,13 @@ npm test            # the rules
 npm run typecheck
 ```
 
-The full path test needs the app running. It checks the answers, the database locks and what a stranger can reach:
+The full path tests need the app running. They check the answers, the bill, the database locks and what a stranger can
+reach. Use a test database: they leave made-up jobs behind.
 
 ```sh
 cd apps/web
 SITE=http://localhost:3000 BACKEND_URL=http://localhost:3001 PUBLISHABLE_KEY=hpk_v1.local \
-  WORKSHOP_CODE=your-local-code node --test tests/path.test.mjs
+  WORKSHOP_CODE=your-local-code node --test tests/*.test.mjs
 ```
 
 ## Deploy
@@ -84,7 +100,7 @@ aws amplifygen3 var set WORKSHOP_CODE --secret -e preview
 aws amplifygen3 deploy
 ```
 
-A new secret takes effect on the next deploy.
+A new secret takes effect on the next deploy. Deploy from the top folder, or the database changes are skipped.
 
 ## Licence
 

@@ -1,14 +1,19 @@
-import { CONDITIONS, formatNaira, WARNINGS, type SlipContent } from '@faultslip/core'
+import { CONDITIONS, formatNaira, type ItemType, type SlipContent, type Warning, warningWords } from '@faultslip/core'
 
-export function SlipView({ slip, warningText }: { slip: SlipContent; warningText?: string }) {
-  const { label, icon, text } = WARNINGS[slip.warning]
+export function WarningBox({ level, item, shown }: { level: Warning; item: ItemType; shown?: { label: string; text: string } }) {
+  const words = warningWords(level, item)
+  return (
+    <div className={`warning ${level}`}>
+      <strong><span aria-hidden="true">{words.icon}</span> {shown?.label ?? words.label}</strong>
+      <p>{shown?.text ?? words.text}</p>
+    </div>
+  )
+}
+
+export function SlipDetails({ slip }: { slip: SlipContent }) {
   return (
     <>
-      <div className={`warning ${slip.warning}`}>
-        <strong><span aria-hidden="true">{icon}</span> {label}</strong>
-        <p>{warningText ?? text}</p>
-      </div>
-      <strong>What the mechanic found</strong>
+      <strong>What the workshop found</strong>
       <p className="note">{slip.note}</p>
       <dl>
         <dt>Part</dt><dd>{CONDITIONS[slip.condition]}</dd>
