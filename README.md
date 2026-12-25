@@ -45,7 +45,8 @@ Limits to know about:
 
 | Path | What it holds |
 |---|---|
-| `apps/web` | Next.js app, `amplify.jsonc`, database `migrations/`, full path test |
+| `apps/web` | Next.js app and the full path test |
+| `migrations` | The database: tables, locks and access rules |
 | `packages/core` | Rules for money, slips, answers, links and photos, with their tests |
 | `evidence` | Proof for the hackathon and test results |
 
@@ -56,7 +57,6 @@ You need Node.js 24, Docker and AWS CLI 2.43 or later.
 ```sh
 npm install
 cp .env.example apps/web/.env.local   # then set WORKSHOP_CODE
-cd apps/web
 aws amplifygen3 local run
 ```
 
@@ -80,8 +80,8 @@ SITE=http://localhost:3000 BACKEND_URL=http://localhost:3001 PUBLISHABLE_KEY=hpk
 ## Deploy
 
 ```sh
-aws amplifygen3 deploy --filter apps/web                    # from the repo root
-cd apps/web && aws amplifygen3 var set WORKSHOP_CODE --secret -e preview
+aws amplifygen3 var set WORKSHOP_CODE --secret -e preview
+aws amplifygen3 deploy
 ```
 
 A new secret takes effect on the next deploy.

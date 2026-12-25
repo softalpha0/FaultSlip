@@ -1,6 +1,6 @@
 // The whole path against a running app and its real database. See README, "Tests".
 //   SITE, WORKSHOP_CODE, BACKEND_URL, PUBLISHABLE_KEY
-// For a deployed app, the AMPLIFY_DATABASE_* and AMPLIFY_BACKEND_BRANCH_ARN variables too.
+// For a deployed app also set DB_TOKEN to the output of: aws amplifygen3 db token -e preview --output json
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { after, before, test } from 'node:test'
@@ -62,8 +62,12 @@ async function refused(sql, values, code) {
 }
 
 before(async () => {
-  const connector = createDatabaseConnector(process.env.AMPLIFY_DATABASE_HOST ? {} : { backendUrl: BACKEND_URL })
-  db = new pg.Client(await connector.pgConfig())
+  if (process.env.DB_TOKEN) {
+    const { host, port, user, database, token } = JSON.parse(process.env.DB_TOKEN)
+    db = new pg.Client({ host, port, user, database, password: token, ssl: { rejectUnauthorized: true } })
+  } else {
+    db = new pg.Client(await createDatabaseConnector({ backendUrl: BACKEND_URL }).pgConfig())
+  }
   await db.connect()
   const response = await post('/api/workshop/session', { code: WORKSHOP_CODE })
   assert.equal(response.status, 200, await response.clone().text())
@@ -84,9 +88,12 @@ test('the mechanic page is closed without the workshop code', async () => {
 })
 
 test('bad slips and files that are not photos are refused', async () => {
-  for (const form of [slipForm({ part: '80k' }), slipForm({ warning: '' }), slipForm({}, Buffer.from('<svg/>')), slipForm({}, Buffer.alloc(400_000, 1))]) {
+  for (const form of [slipForm({ part: '80k' }), slipForm({ warning: '' }), slipForm({}, Buffer.from('hello')), slipForm({}, Buffer.alloc(400_000, 1))]) {
     assert.equal((await post('/api/workshop/slips', form, { cookie })).status, 400)
   }
+  // When deployed, Amplify's firewall stops this one first, with 403.
+  const code = (await post('/api/workshop/slips', slipForm({}, Buffer.from('<svg/>')), { cookie })).status
+  assert.ok([400, 403].includes(code), String(code))
 })
 
 test('the link opens with no login, shows the slip, and opening it is not an answer', async () => {

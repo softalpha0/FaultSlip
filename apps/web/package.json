@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "next dev --hostname localhost",
+    "build": "next build", "build:amplify": "adapter-nextjs",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit"
   },

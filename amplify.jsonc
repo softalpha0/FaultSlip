@@ -4,11 +4,11 @@
     "production": {},
     "preview": {}
   },
-  // Deploy from the repo root: aws amplifygen3 deploy --filter apps/web
+  // This file and migrations/ stay at the repo root: a deploy only applies migrations it finds there.
   "deploy": {
     "install": "npm ci",
-    "build": "npx --no-install @aws-amplifygen3/adapter-nextjs",
-    "output_directory": ".amplify"
+    "build": "npm run build:amplify",
+    "output_directory": "apps/web/.amplify"
   },
   "backend": {
     "auth": {

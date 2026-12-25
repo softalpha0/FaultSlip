@@ -17,5 +17,4 @@ next-env.d.ts
 *.tsbuildinfo
 *.log
 
-# Amplify local files
-/apps/web/.amplify/
+/amplify.local.json

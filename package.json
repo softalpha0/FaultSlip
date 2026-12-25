@@ -7,6 +7,8 @@
   "scripts": {
     "test": "npm test -w @faultslip/core",
     "typecheck": "npm run typecheck -w @faultslip/core && npm run typecheck -w @faultslip/web",
-    "build": "npm run build -w @faultslip/web"
+    "build": "npm run build -w @faultslip/web",
+    "build:amplify": "npm run build:amplify -w @faultslip/web",
+    "dev": "npm run dev -w @faultslip/web --"
   }
 }
