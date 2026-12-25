@@ -1,0 +1,199 @@
+/* Only the home page uses these styles. Next.js gives every class here its own name, so no other page is affected. */
+
+.home {
+  --green: #0b5c48;
+  --deep: #07372b;
+  --marigold: #f7b733;
+  --pale: #e8f0ec;
+  --ink: #14211c;
+  --soft: #4c5a54;
+  --line: #c4d1ca;
+  --focus: #14211c;
+  --gutter: clamp(1.25rem, 5vw, 4rem);
+  --display: var(--naira), var(--heading), 'Arial Narrow', sans-serif;
+  margin: -1.25rem -1rem -6rem; /* undoes the padding of the shared page column */
+  background: #fff;
+  color: var(--ink);
+  font: 1.125rem/1.55 var(--body), system-ui, sans-serif;
+}
+@supports selector(:has(*)) {
+  main:has(> .home) { max-width: none; padding: 0; }
+  .home { margin: 0; }
+  html:has(.home) { scroll-behavior: smooth; scroll-padding-top: 5rem; }
+}
+.home :focus-visible { outline-color: var(--focus); }
+
+.wrap, .headerRow, .heroRow, .problem, .storyRow, .questions, .footerRow { width: 100%; max-width: 82rem; margin-inline: auto; padding-inline: var(--gutter); }
+
+.skip { position: absolute; z-index: 20; left: 1rem; top: -5rem; padding: .75rem 1rem; background: #fff; color: var(--ink); }
+.skip:focus { top: .5rem; }
+
+/* Menu */
+.header { position: sticky; z-index: 10; top: 0; background: #fff; border-bottom: 1px solid var(--line); }
+.headerRow { display: flex; align-items: center; gap: .75rem; min-height: 4rem; }
+.brand { display: flex; align-items: center; gap: .55rem; min-height: 2.75rem; margin-right: auto; color: var(--ink); font-size: 1.35rem; font-weight: 600; line-height: 1; text-decoration: none; }
+.wideMenu { display: none; }
+.wideMenu a, .phoneMenu a { color: var(--ink); font-weight: 600; text-decoration: none; }
+.wideMenu a:hover, .phoneMenu a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .35em; }
+.headerTry button { width: auto; max-width: 9.5rem; min-height: 2.75rem; margin: 0; padding: .4rem 1.1rem; overflow: hidden; border: 0; border-radius: .4rem; background: var(--marigold); color: var(--ink); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.phoneMenu summary { display: flex; align-items: center; min-height: 2.75rem; padding: .4rem .9rem; border: 2px solid var(--ink); border-radius: .4rem; font-weight: 600; list-style: none; }
+.phoneMenu summary::-webkit-details-marker { display: none; }
+.phoneMenu[open] summary { background: var(--ink); color: #fff; }
+.phoneMenu nav { position: absolute; inset: 100% 0 auto; padding: .5rem var(--gutter) 1.25rem; background: #fff; border-bottom: 1px solid var(--line); box-shadow: 0 1.5rem 2rem -1rem rgb(7 55 43 / .35); }
+.phoneMenu a { display: block; padding: .8rem 0; border-top: 1px solid var(--line); font-size: 1.2rem; }
+.phoneMenu a:first-child { border-top: 0; }
+
+/* Large type */
+.title, .sectionTitle, .problem p, .steps h3, .feature h3 { font-family: var(--display); font-weight: 700; letter-spacing: -.012em; text-wrap: balance; }
+.title { margin: 0; font-size: clamp(4rem, 11.5vw, 10rem); line-height: .88; }
+.sectionTitle { max-width: 17ch; margin: 0; font-size: clamp(2.75rem, 6vw, 5rem); line-height: .95; }
+.lead { max-width: 33rem; margin: 1.25rem 0 0; font-size: clamp(1.15rem, 1.6vw, 1.4rem); line-height: 1.45; }
+.small { margin: 1rem 0 0; font-size: 1rem; }
+
+/* First screen. The torn edge comes from the logo. */
+.hero { --focus: #fff; position: relative; background: var(--green); color: #fff; }
+.hero::after, .story::after { content: ''; position: absolute; z-index: 1; inset: calc(100% - 1px) 0 auto; height: 14px; background: conic-gradient(from -45deg at bottom, var(--torn) 90deg, transparent 0) 50% 0 / 28px 14px repeat-x; }
+.hero { --torn: var(--green); }
+.heroArt { position: absolute; inset: 0; overflow: hidden; color: #126a54; }
+.chain { position: absolute; overflow: visible; right: -30%; bottom: -4rem; width: 160%; height: 42rem; }
+.heroRow { position: relative; padding-block: clamp(1.75rem, 5vw, 5.5rem) 3.5rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
+.bigTry, .second { flex: 1 1 10rem; }
+.bigTry button, .lastTry button, .second { display: block; width: 100%; min-height: 3.5rem; margin: 0; padding: .85rem 1.5rem; border: 2px solid var(--marigold); border-radius: .4rem; background: var(--marigold); color: var(--ink); font-size: 1.15rem; font-weight: 600; line-height: 1.3; text-align: center; text-decoration: none; white-space: nowrap; }
+.second { border-color: #fff; background: var(--green); color: #fff; }
+.hero .frame { margin: 2.75rem auto 0; }
+.hero .window { --tall: 40.5rem; }
+.home button:hover:not(:disabled) { filter: brightness(1.06); }
+.second:hover { background: var(--deep); }
+
+/* Pictures of the app. Everything inside is switched off, and its buttons are flat outlines. */
+.frame { position: relative; color: var(--ink); }
+.sampleLabel, .tag { margin: 0; background: var(--ink); color: #fff; font-size: .95rem; font-weight: 600; line-height: 1.75rem; text-align: center; }
+.window { height: var(--tall, 30rem); overflow: hidden; background: #f4f6f8; user-select: none; }
+.fromBottom { display: flex; flex-direction: column; justify-content: flex-end; position: relative; }
+.fromBottom::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; height: 2.5rem; background: linear-gradient(#f4f6f8 25%, transparent); }
+.screen { --main: #0b5c48; --ink: #1b1f23; --soft: #56606b; --line: #cfd6dd; zoom: .78; padding: 0 .9rem 1rem; font: 1.0625rem/1.5 system-ui, sans-serif; pointer-events: none; }
+.screen button { border: 2px dashed #84909c; background: none; color: var(--soft); cursor: default; }
+.phone { width: min(19.5rem, 100%); padding: .6rem; border-radius: 2.4rem; background: var(--ink); box-shadow: 0 1.75rem 3rem -1.25rem rgb(7 30 23 / .6); }
+.phone .sampleLabel { padding-bottom: .3rem; background: none; }
+.phone .window { border-radius: 0 0 1.85rem 1.85rem; }
+.pane { width: min(24rem, 100%); overflow: hidden; border: 2px solid var(--ink); border-bottom: 0; border-radius: .6rem .6rem 0 0; }
+.pane .window { --tall: 21rem; }
+
+/* The problem */
+.problem { padding-block: clamp(4.5rem, 9vw, 9rem) clamp(4rem, 8vw, 8rem); }
+.quietTitle { margin: 0 0 1rem; font-size: 1.25rem; font-weight: 600; }
+.problem p { margin: 0; padding: .22em 0 .28em; border-top: 2px solid var(--ink); font-size: clamp(2.5rem, 6.8vw, 6rem); line-height: .98; }
+.problem mark { padding: 0 .12em; margin-left: -.12em; background: var(--marigold); color: inherit; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+
+/* How it works */
+.how { padding-block: clamp(4rem, 8vw, 8rem) 0; background: var(--pale); overflow: hidden; }
+.steps { display: grid; gap: 4rem; margin: 2.5rem 0 0; padding: 0; list-style: none; counter-reset: step; }
+.steps li { display: flex; flex-direction: column; counter-increment: step; }
+.steps h3 { display: flex; align-items: baseline; gap: .6rem; margin: 0; font-size: 2.1rem; line-height: 1.02; }
+.steps h3::before { content: counter(step); flex: none; width: 1.5em; background: var(--marigold); line-height: 1.5; text-align: center; }
+.steps li > p { margin: .75rem 0 1.5rem; }
+.steps .phone { margin: auto auto 0; padding-bottom: 0; border-radius: 2.4rem 2.4rem 0 0; box-shadow: none; }
+.steps .window { --tall: 26rem; border-radius: 0; }
+
+/* Features, laid out like trays on a workbench */
+.features { padding-block: clamp(4.5rem, 9vw, 9rem); }
+.bench { display: grid; gap: 1.25rem; margin-top: 2.5rem; }
+.feature { display: grid; gap: 1.75rem; align-content: space-between; justify-items: start; padding: 1.75rem 1.5rem 0; overflow: hidden; }
+.feature h3 { margin: 0; font-size: clamp(2.1rem, 3.2vw, 3rem); line-height: 1; }
+.feature > div:first-child > p { margin: .75rem 0 0; }
+.feature .pane { justify-self: center; }
+.pale { background: var(--pale); }
+.amber { background: var(--marigold); }
+.green { --focus: #fff; background: var(--green); color: #fff; }
+
+/* The story, on a job card */
+.story { --focus: #fff; --torn: var(--deep); position: relative; background: var(--deep); color: #fff; }
+.storyRow { display: grid; gap: 2.5rem; padding-block: clamp(4rem, 8vw, 8rem); }
+.teller { max-width: 28rem; margin: 1.5rem 0 0; font-size: 1.2rem; }
+.jobCard { position: relative; margin-bottom: 14px; padding: 3.5rem 1.5rem 1.25rem; background: #fff; color: var(--ink); font-size: 1.2rem; line-height: 1.4; }
+.jobCard::before { content: ''; position: absolute; top: 1.1rem; left: 50%; width: 1.35rem; height: 1.35rem; margin-left: -.675rem; border-radius: 50%; background: var(--deep); box-shadow: 0 0 0 .3rem var(--marigold); }
+.jobCard::after { content: ''; position: absolute; inset: calc(100% - 1px) 0 auto; height: 14px; background: conic-gradient(from -45deg at bottom, #fff 90deg, transparent 0) 50% 0 / 28px 14px repeat-x; }
+.jobCard p { margin: 0; padding: .9rem 0; border-top: 1px solid var(--line); }
+.jobCard p:first-child { border-top: 0; }
+.jobCard strong { font-weight: 600; background: linear-gradient(transparent 55%, var(--marigold) 0); }
+.honest { max-width: 38rem; margin: 0; font-size: 1.2rem; }
+
+/* Any repair, on a tool board */
+.any { padding-block: clamp(5rem, 9vw, 9rem) clamp(4rem, 7vw, 7rem); background: var(--pale) radial-gradient(circle, #c9d8d0 2.5px, transparent 3px) 0 0 / 28px 28px; }
+.trades { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; margin: 2.5rem 0 0; padding: 0; list-style: none; }
+.trades li { padding: 1.25rem .5rem 1rem; background: #fff; border-top: .5rem solid var(--marigold); font-size: 1.2rem; font-weight: 600; text-align: center; }
+.trades svg { display: block; width: 4.5rem; margin: 0 auto .5rem; color: var(--green); }
+.anyRow { display: grid; gap: 1rem; margin-top: 1rem; }
+.anyRow > p { margin: 0; padding: 1.5rem; background: var(--deep); color: #fff; font-size: 1.2rem; }
+.warningSample { background: #fff; font: 1.0625rem/1.5 system-ui, sans-serif; }
+.warningSample > div { margin: 0; height: calc(100% - 1.75rem); border-radius: 0; }
+.note { max-width: 40rem; margin: 1.5rem 0 0; padding: .25rem .5rem; background: var(--pale); }
+
+/* Questions */
+.questions { display: grid; gap: 2rem; padding-block: clamp(4.5rem, 9vw, 9rem); }
+.questions details { border-top: 2px solid var(--ink); }
+.questions details:last-child { border-bottom: 2px solid var(--ink); }
+.questions summary { display: flex; justify-content: space-between; gap: 1rem; padding: 1.1rem 0; font-size: 1.3rem; font-weight: 600; line-height: 1.3; list-style: none; }
+.questions summary::-webkit-details-marker { display: none; }
+.questions summary::after { content: '+'; flex: none; width: 1.7rem; height: 1.7rem; background: var(--marigold); line-height: 1.6rem; text-align: center; }
+.questions details[open] summary::after { content: '–'; }
+.questions details p { max-width: 40rem; margin: 0 0 1.25rem; }
+
+/* Last call and footer */
+.last { position: relative; overflow: hidden; padding-block: clamp(4rem, 8vw, 8rem); background: var(--marigold); }
+.last .wrap { position: relative; }
+.lastArt { color: #eba722; }
+.last .chain { right: -45%; bottom: -14rem; }
+.last .title { max-width: 11ch; font-size: clamp(3.5rem, 9vw, 8rem); }
+.lastTry { max-width: 20rem; margin-top: 1.75rem; }
+.lastTry button { border-color: var(--green); background: var(--green); color: #fff; }
+.footer { --focus: #fff; padding-block: 2.5rem; background: var(--deep); color: #fff; }
+.footerRow { display: grid; gap: 1rem; }
+.footerBrand { font-size: 1.35rem; font-weight: 600; }
+.footer nav { display: flex; flex-wrap: wrap; gap: 0 2rem; }
+.footer a { padding: .6rem 0; color: #fff; }
+.footer p { margin: 0; font-size: 1rem; }
+
+@media (min-width: 40rem) {
+  .trades { grid-template-columns: repeat(3, 1fr); }
+  .bigTry, .second { flex: 0 0 auto; width: auto; min-width: 12rem; }
+}
+@media (min-width: 60rem) {
+  .phoneMenu { display: none; }
+  .headerRow { min-height: 4.75rem; gap: 2rem; }
+  .wideMenu { display: flex; gap: clamp(1.25rem, 2.2vw, 2.25rem); }
+  .wideMenu a { padding: .7rem 0; }
+  .wideMenu a:last-child { margin-left: .5rem; }
+
+  .heroRow { display: grid; grid-template-columns: 1fr 19.5rem; align-items: center; gap: 3rem clamp(3rem, 8vw, 9rem); padding-block: 3.5rem 0; }
+  .heroWords { align-self: start; padding-block: clamp(1rem, 5vw, 5rem) 5rem; }
+  .hero .frame { z-index: 2; margin: 0 0 -7rem; }
+  .hero .chain { right: -12%; bottom: -8%; width: 84%; height: 112%; }
+
+  .steps { grid-template-columns: repeat(3, 1fr); gap: clamp(2rem, 5vw, 5rem); margin-top: 4rem; }
+  .bench { grid-template-columns: repeat(12, 1fr); margin-top: 4rem; }
+  .feature { grid-column: span 5; padding: 2.5rem 2.5rem 0; }
+  .wide, .full { grid-template-columns: 1fr minmax(0, 20rem); gap: 2.5rem; align-content: stretch; }
+  .wide .pane, .full .pane { align-self: end; }
+  .wide { grid-column: span 7; }
+  .full { grid-column: 1 / -1; grid-template-columns: 1fr 24rem; padding-inline: clamp(2.5rem, 6vw, 6rem); }
+  .full h3 { font-size: clamp(3rem, 5vw, 4.5rem); }
+  .full > div:first-child > p { max-width: 32rem; }
+  .wide > div:first-child, .full > div:first-child { padding-bottom: 2.5rem; }
+  .wide .window { --tall: 28rem; }
+
+  .storyRow { grid-template-columns: 1fr minmax(0, 34rem); gap: 3rem clamp(3rem, 7vw, 7rem); }
+  .jobCard { grid-row: 1 / span 2; grid-column: 2; padding-inline: 2.5rem; }
+  .storyRow { grid-template-rows: auto 1fr; }
+  .honest { max-width: 30rem; }
+
+  .trades { grid-template-columns: repeat(6, 1fr); margin-top: 4rem; }
+  .anyRow { grid-template-columns: repeat(3, 1fr); }
+  .questions { grid-template-columns: 1fr 1.6fr; }
+  .last .chain { right: -10%; bottom: -30%; width: 70%; height: 130%; }
+  .footerRow { grid-template-columns: auto 1fr auto; align-items: center; gap: 3rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has(.home) { scroll-behavior: auto; }
+}

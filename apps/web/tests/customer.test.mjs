@@ -230,14 +230,21 @@ test('the saved sample is a ready-made page that says it is only a sample', asyn
   assert.ok(html.includes('data:image/jpeg;base64,'), 'the pictures are inside the page')
 })
 
-test('the home page shows a labelled sample and the three steps', async () => {
+test('the home page tells the story in order, and only with facts we have', async () => {
   const html = await (await get('/')).text()
-  const words = ['FaultSlip', 'Try it', 'Sample slip.', 'Not safe to drive', 'Approve ₦125,000', 'Don’t fix it',
-    'The repairer sends the fault.', 'The customer chooses.', 'The answer is locked.']
-  const places = words.map((word) => visible(html).replaceAll('₦ ', '₦').indexOf(word))
+  const text = visible(html).replaceAll('₦ ', '₦')
+  const words = ['You were told.', 'See how it works', 'Not safe to drive', 'The problem', 'The repairer sends the fault', 'The customer chooses',
+    'The answer is locked', 'A photo and a plain warning', 'Approve or refuse, with no login', 'New price, new answer',
+    'A final bill with only approved work', 'Records that stay as they were', 'Ogotech Automobile Engineering',
+    '₦1.2 million, shared between the workshop and the customer', 'We don’t claim FaultSlip would have saved the engine', 'For any repair',
+    'Our story comes from a car workshop', 'Does the customer need an app?', 'Can an answer be changed?', 'Is it a legal signature?',
+    'What happens to photos?', 'Who can see a slip?', 'Be the customer for a minute.', 'MIT licence']
+  const places = words.map((word) => text.indexOf(word))
   assert.ok(!places.includes(-1), `missing: ${words.filter((_, i) => places[i] === -1)}`)
-  assert.deepEqual(places, places.toSorted((a, b) => a - b), 'in this order')
-  assert.ok(html.includes('data:image/jpeg;base64,'), 'the picture is inside the page')
+  assert.deepEqual(places, places.toSorted((x, y) => x - y), 'in this order')
+  const drawing = await get('/sample/photo/0.jpg')
+  assert.equal(drawing.headers.get('content-type'), 'image/jpeg')
+  assert.equal((await get('/sample/photo/9.jpg')).status, 404)
 })
 
 test('a stranger with the public key cannot read, write or sign up', async () => {

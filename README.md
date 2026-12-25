@@ -12,7 +12,8 @@ the customer to change it. The customer insisted on the camshaft repair, so the 
 on the road, and the customer blamed the workshop. Another engine cost ₦1.2 million, shared between the workshop and the
 customer.
 
-The workshop owner told us this in December 2026. We don't say FaultSlip would have saved the engine. It would have shown
+The owner of Ogotech Automobile Engineering told us this in December 2026, and agreed to the workshop being named. The
+customer is not identified. We don't say FaultSlip would have saved the engine. It would have shown
 the customer a clear written warning and kept a record of their choice.
 
 That story comes from a car workshop. We think the same thing happens with phones, laptops, generators and appliances, so
@@ -87,7 +88,8 @@ npm run typecheck
 
 The full path tests need the app running. They check the answers, the bill, the database locks and what a stranger can
 reach. Use a test database: they leave made-up jobs behind.
-The forms test also needs Edge or Chrome. It sends each form with JavaScript off and checks that nothing typed reaches the address.
+The forms test also needs Edge or Chrome. It sends each form with JavaScript off and checks that nothing typed reaches the address. The home page
+test needs only `SITE` and a browser.
 
 ```sh
 cd apps/web
@@ -106,4 +108,4 @@ A new secret takes effect on the next deploy. Deploy from the top folder, or the
 
 ## Licence
 
-MIT
+MIT. The home page uses the Barlow fonts, under the SIL Open Font License (`apps/web/app/fonts/OFL.txt`).
