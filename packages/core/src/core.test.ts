@@ -225,8 +225,12 @@ describe('voice message', () => {
     expect(cleanVoice(voiceOf(30)).ok).toBe(true)
     expect(cleanVoice(voiceOf(33))).toEqual({ ok: false, problem: 'too_long' })
   })
+  it('has room for 30 seconds at 96,000 bits a second', () => {
+    expect(cleanVoice(voiceOf(30, 256)).ok).toBe(true)
+    expect(voiceSecondsAt(100_000)).toBe(30)
+  })
   it('refuses a big file, and anything that is not a voice message', () => {
-    expect(cleanVoice(voiceOf(20, 400))).toEqual({ ok: false, problem: 'too_big' })
+    expect(cleanVoice(voiceOf(20, 500))).toEqual({ ok: false, problem: 'too_big' })
     for (const [name, bytes] of Object.entries(fakes)) expect(cleanVoice(bytes), name).toEqual({ ok: false, problem: 'unreadable' })
   })
   it('never breaks on a damaged file', () => {
@@ -239,7 +243,7 @@ describe('voice message', () => {
     }
   })
   it('shortens the timer when a phone records at a higher rate', () => {
-    expect([32_000, 64_000, 96_000, 128_000, 0, NaN].map(voiceSecondsAt)).toEqual([30, 30, 20, 15, 30, 30])
+    expect([32_000, 64_000, 96_000, 128_000, 0, NaN].map(voiceSecondsAt)).toEqual([30, 30, 30, 24, 30, 30])
   })
   it('is part of what the customer answers, and slips without one keep the fingerprint they had', () => {
     const slip = { id: '1', version: 1, photoId: 'p', note: 'n', warning: 'can_wait', condition: 'new', partKobo: 1, labourKobo: 2 } as const

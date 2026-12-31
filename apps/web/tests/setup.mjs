@@ -123,6 +123,10 @@ export const answer = (slip, choice, slipId = slip.slipId, changes = {}) =>
   })
 export const decisions = (slipId) => rows('select * from decisions where slip_id = $1', [slipId])
 export const slipOf = async (id) => (await rows('select * from slips where id = $1', [id]))[0]
+/** An answer written straight into the database, for `rows` or `refused`. */
+export const madeUp = (slipId, answered, understood, total) =>
+  [`insert into decisions (slip_id, answer, understood, agreed_total_kobo, warning_label, warning_shown, slip_snapshot, decided_at)
+    values ($1, $2, $3, $4, 'x', 'x', '{}', now())`, [slipId, answered, understood, total]]
 /** The words a person sees, without tags or scripts. */
 export const visible = (html) =>
   html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, '').replace(/<!--.*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')

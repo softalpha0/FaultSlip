@@ -1,11 +1,12 @@
 // The optional voice message: saving, locking, who can hear it, and recording in a real browser.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { after, before, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { aac, fakes, voiceOf } from '../../../packages/core/samples/voices.ts'
 import { openBrowser, pause, until } from './browser.mjs'
-import { answer, closeDb, customer, decisions, fault, get, needsStaff, newStaff, post, refused, reread, rows, SITE, slipForm, slipOf, undone } from './setup.mjs'
+import { answer, closeDb, customer, decisions, fault, get, madeUp, needsStaff, newStaff, post, refused, reread, rows, SITE, slipForm, slipOf, undone } from './setup.mjs'
 
 after(closeDb)
 
@@ -43,6 +44,11 @@ describe('voice message', needsStaff, () => {
     const job = await send(jobId)
     return { ...job, voiceId: (await slipOf(job.slipId)).voice_id }
   }
+  /** The fingerprint worked out by hand, so a change in the app's own code can't hide. With no voice it is the original recipe. */
+  const fingerprintOf = (slip, ...voice) => createHash('sha256').update(JSON.stringify([
+    slip.id, slip.version, slip.photo_id, slip.note, slip.warning, 'Not safe to use', 'The workshop says this is not safe to use until it is fixed.',
+    slip.condition, Number(slip.part_kobo), Number(slip.labour_kobo), 'laptop', 'Test laptop', ...voice,
+  ])).digest('hex')
   const HEAR = 'Hear the workshop explain'
 
   test('a fault saves with a voice message and without one', async () => {
@@ -64,14 +70,16 @@ describe('voice message', needsStaff, () => {
     const jobId = await newJob()
     const says = async (voice) => (await ok(await add(jobId, voice), 400)).errors
     assert.deepEqual(await says(voiceOf(33)), { voice: 'Keep the voice message under 30 seconds.' })
-    assert.deepEqual(await says(voiceOf(20, 300)), { voice: 'This voice message is too big. Record a shorter one.' })
+    assert.deepEqual(await says(voiceOf(20, 500)), { voice: 'This voice message is too big. Record a shorter one.' })
     for (const [name, bytes] of Object.entries(fakes)) assert.match((await says(bytes)).voice, /could not be read/, name)
     assert.match((await says('hello')).voice, /could not be read/)
     const far = await add(jobId, Buffer.alloc(900_000, 1))
     assert.equal(far.status, 400)
     assert.deepEqual([await newest(jobId), await voices(jobId)], [undefined, []])
-    await ok(await add(jobId, voiceOf(30)), 201)
-    assert.equal((await voices(jobId)).length, 1)
+    await ok(await add(jobId, voiceOf(30, 256)), 201) // the full 30 seconds at 96,000 bits a second
+    assert.ok((await voices(jobId))[0].size > 350_000)
+    await refused('insert into voices (job_id, audio) values ($1, $2)', [jobId, Buffer.alloc(400 * 1024 + 1)], '23514')
+    await undone(() => rows('insert into voices (job_id, audio) values ($1, $2)', [jobId, Buffer.alloc(400 * 1024)]))
   })
 
   test('only the workshop and a working customer link can open it', async () => {
@@ -177,16 +185,63 @@ describe('voice message', needsStaff, () => {
   test('an answer counts only for the exact message on the page', async () => {
     const job = await sentJob()
     const slip = await slipOf(job.slipId)
-    const fingerprint = (...voice) => createHash('sha256').update(JSON.stringify([
-      slip.id, slip.version, slip.photo_id, slip.note, slip.warning, 'Not safe to use', 'The workshop says this is not safe to use until it is fixed.',
-      slip.condition, Number(slip.part_kobo), Number(slip.labour_kobo), 'laptop', 'Test laptop', ...voice,
-    ])).digest('hex')
+    const fingerprint = (...voice) => fingerprintOf(slip, ...voice)
     assert.equal(job.fingerprint, fingerprint(job.voiceId))
     for (const wrong of [fingerprint(), fingerprint(slip.photo_id)]) {
       assert.equal((await answer(job, 'approved', job.slipId, { fingerprint: wrong })).status, 409)
     }
     assert.deepEqual(await decisions(job.slipId), [])
     assert.equal((await answer(job, 'approved')).status, 200)
+  })
+
+  test('the database change only adds: slips sent and answered before it stay exactly the same', async () => {
+    const file = (name) => readFile(new URL(`../../../migrations/${name}.sql`, import.meta.url), 'utf8')
+    const before = await file('20261225164819_any_item_versions_bill_login_sample')
+    const oldFunction = (name) => before.match(new RegExp(`create (?:or replace )?function private\\.${name}\\(\\)[\\s\\S]*?\\nend \\$\\$;`))[0].replace(/^create function/, 'create or replace function')
+    await undone(async () => {
+      // Back to the database as it was before voice messages.
+      await rows('alter table slips drop column voice_id')
+      await rows('drop table voices')
+      for (const name of ['guard_slip', 'clean_samples']) await rows(oldFunction(name))
+
+      const [job] = await rows("insert into jobs (workshop_id, customer_name, customer_phone, item_type, item_name) values ($1, 'Old', '08000000000', 'laptop', 'Test laptop') returning id", [workshopId])
+      const [photo] = await rows("insert into photos (job_id, image) values ($1, '\\xffd8') returning id", [job.id])
+      const ids = {}
+      for (const choice of ['approved', 'declined', 'open']) {
+        const [slip] = await rows("insert into slips (job_id, photo_id, note, warning, condition, part_kobo, labour_kobo) values ($1, $2, $3, 'not_safe', 'new', 8000000, 3000000) returning id", [job.id, photo.id, `Fault ${choice}`])
+        ids[choice] = slip.id
+        await rows("update slips set state = 'sent' where id = $1", [slip.id])
+      }
+      const decide = (choice) => rows(...madeUp(ids[choice], choice, choice === 'declined', 11_000_000))
+      await decide('approved')
+      await decide('declined')
+      const everything = async () => ({
+        slips: await rows('select * from slips where job_id = $1 order by note', [job.id]),
+        decisions: await rows('select * from decisions where slip_id = any ($1) order by slip_id', [Object.values(ids)]),
+        bill: await rows("select s.note, d.answer, d.agreed_total_kobo from slips s left join decisions d on d.slip_id = s.id where s.job_id = $1 and s.not_done_at is null order by s.note", [job.id]),
+      })
+      const old = await everything()
+      const oldFingerprints = old.slips.map((slip) => fingerprintOf(slip))
+
+      for (const name of ['20261231120000_voice_messages', '20261231130000_voice_400_kb']) await rows(await file(name))
+      const now = await everything()
+      assert.deepEqual(now.slips, old.slips.map((slip) => ({ ...slip, voice_id: null })), 'only an empty voice_id is new')
+      assert.deepEqual([now.decisions, now.bill], [old.decisions, old.bill])
+      assert.deepEqual(now.slips.map((slip) => fingerprintOf(slip)), oldFingerprints)
+      assert.ok(now.decisions.every((made) => !('voice_id' in made.slip_snapshot)), 'the saved copies are untouched')
+
+      // The old answers are still locked, and an old open slip can still be answered.
+      await rows('savepoint locked')
+      await assert.rejects(rows("update decisions set answer = 'approved' where slip_id = $1", [ids.declined]), { code: 'FS001' })
+      await rows('rollback to locked')
+      await assert.rejects(rows('update slips set part_kobo = 1 where id = $1', [ids.open]), { code: 'FS001' })
+      await rows('rollback to locked')
+      await rows(...madeUp(ids.open, 'approved', false, 11_000_000))
+      assert.equal((await slipOf(ids.open)).state, 'approved')
+    })
+    // The page still works out the original fingerprint for a slip without a voice message.
+    const plain = await sentJob(null)
+    assert.equal(plain.fingerprint, fingerprintOf(await slipOf(plain.slipId)))
   })
 
   test('the clean-up deletes the message of an old sample, and no other', async () => {
@@ -286,13 +341,13 @@ describe('voice message', needsStaff, () => {
       await fillIn()
       await press('Record')
       const most = await until('the timer shows', () => browser.run(`Number(document.querySelector('[role=timer]')?.innerText.match(/of 0:(\\d+)/)?.[1])`))
-      assert.ok(most > 0 && most <= 30)
-      await until('it stops', () => browser.run(`!!${button('▶ Play')}`), (most + 6) * 1000)
+      assert.equal(most, 30, 'the full 30 seconds, even in a browser that records at 96,000 bits a second')
+      await until('it stops', () => browser.run(`!!${button('▶ Play')}`), 36_000)
       assert.equal(await allOff(), true)
       await press('Save this fault')
       await until('the longest message is saved', async () => (await newest(jobId))?.voice_id)
       const [{ size }] = await voices(jobId)
-      assert.ok(size > 1000 && size <= 250 * 1024, `${size} bytes`)
+      assert.ok(size > 1000 && size <= 400 * 1024, `${size} bytes`)
     })
 
     test('leaving the page or switching away turns the microphone off', async () => {

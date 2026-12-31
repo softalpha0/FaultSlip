@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import {
-  answer, BACKEND_URL, car, closeDb, customer, decisions, fault, get, post, PUBLISHABLE_KEY, refused, reread, rows, seedJob, SITE,
-  slipOf, undone, visible,
+  answer, BACKEND_URL, car, closeDb, customer, decisions, fault, get, madeUp, post, PUBLISHABLE_KEY, refused, reread,
+  rows, seedJob, SITE, slipOf, undone, visible,
 } from './setup.mjs'
 
 const IN_USE = ['23001', '23503'] // which one depends on the Postgres version
@@ -171,10 +171,6 @@ test('the database itself refuses to change or delete an answer', async () => {
   await refused('delete from jobs where id = $1', [slip.jobId], IN_USE)
   await refused(...madeUp(slip.slipId, 'approved', false, 11_000_000), 'FS002')
 })
-
-const madeUp = (slipId, answered, understood, total) =>
-  [`insert into decisions (slip_id, answer, understood, agreed_total_kobo, warning_label, warning_shown, slip_snapshot, decided_at)
-    values ($1, $2, $3, $4, 'x', 'x', '{}', now())`, [slipId, answered, understood, total]]
 
 test('the database refuses a made-up answer', async () => {
   const slip = await seedJob()

@@ -53,7 +53,7 @@ Not built yet: saved repairs, history and totals.
 - **Photos lose their location.** The phone shrinks the photo to 150 KB or less, and the server strips metadata again.
 - **A voice message is an extra, never a replacement.** The photo, note, warning and price are always needed. The message
   is locked and private like the photo, and is part of the fingerprint. A new version never copies the old message,
-  because it may say the old price. The server reads the sound itself: AAC or Opus in an MP4 file, 30 seconds and 250 KB
+  because it may say the old price. The server reads the sound itself: AAC or Opus in an MP4 file, 30 seconds and 400 KB
   at most.
 
 Limits to know about:
@@ -61,8 +61,7 @@ Limits to know about:
 - Anyone who has the link can answer. FaultSlip records the choice, but it does not prove who tapped, and it is not a
   legal signature.
 - Voice recording is tested in Edge on a computer with a pretend microphone, not yet on a real iPhone or Android phone.
-  Some browsers record at a higher rate than we ask for. There the timer stops sooner, at about 20 seconds, to stay under
-  250 KB.
+  Some browsers record at a higher rate than we ask for, about 96,000 bits a second. The full 30 seconds still fits.
 - Whoever controls the AWS account could remove the database locks.
 
 ## Layout
