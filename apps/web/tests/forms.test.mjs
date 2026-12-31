@@ -1,6 +1,7 @@
 // With slow or broken JavaScript, a browser sends a form by itself. What was typed must never reach the address.
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { openBrowser, pause, until } from './browser.mjs'
 import { closeDb, customer, needsStaff, newStaff, post, rows, SITE, slipForm } from './setup.mjs'
 
@@ -14,6 +15,13 @@ after(async () => {
 const FORM = `document.querySelector('main form')`
 const SUBMIT = `[...${FORM}.querySelectorAll('button')].find((b) => b.type === 'submit')`
 const button = (label) => `[...document.querySelectorAll('main button')].find((b) => b.textContent.startsWith(${JSON.stringify(label)}))`
+
+async function choosePhoto() {
+  const { root } = await browser.send('DOM.getDocument')
+  const { nodeId } = await browser.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#camera' })
+  await browser.send('DOM.setFileInputFiles', { nodeId, files: [fileURLToPath(new URL('./part.jpg', import.meta.url))] })
+  await until('the photo is ready', () => browser.run(`!!document.querySelector('main form img.photo')`))
+}
 
 /**
  * Types into a form and sends it with JavaScript off. `opens` names a button that shows the form:
@@ -87,4 +95,93 @@ test('forms behind the login', needsStaff, async (t) => {
   const before = await rows('select * from slips where job_id = $1', [jobId])
   await t.test('edit a fault', () => sendWithoutScripts(`/workshop/jobs/${jobId}`, slip, 'Edit'))
   assert.deepEqual(await rows('select * from slips where job_id = $1', [jobId]), before, 'nothing was changed')
+})
+
+test('tapping again while a save finishes never saves twice', needsStaff, async (t) => {
+  const { goto, run, send, tap, type } = browser
+  const [own] = await rows("insert into workshops (name) values ('Test Repairs') returning id")
+  const staff = await newStaff()
+  await rows('update staff set workshop_id = $1 where user_id = (select id from auth."user" where email = $2)', [own.id, staff.email])
+  const at = staff.cookie.indexOf('=')
+  await send('Network.setCookie', { name: staff.cookie.slice(0, at), value: staff.cookie.slice(at + 1), url: SITE, secure: SITE.startsWith('https') })
+  // Slow data, so there is time to tap again between the save and the next page.
+  const slow = (latency) => send('Network.emulateNetworkConditions', { offline: false, latency, downloadThroughput: -1, uploadThroughput: -1 })
+  const ready = (label) => until(`${label} is ready`, () => run(`!!${button(label)} && !${button(label)}.disabled`))
+  /** Taps the form's button over and over, as fast as it can, until the check passes. */
+  async function tapUntil(what, check) {
+    await slow(700)
+    await run(`window.taps = 0; window.tapping = setInterval(() => { const b = document.querySelector('main form') && ${SUBMIT}; if (b && !b.disabled) { window.taps++; b.click() } }, 20)`)
+    await until(what, check)
+    const taps = await run('clearInterval(window.tapping), window.taps')
+    await slow(0)
+    return taps
+  }
+  const jobs = () => rows('select * from jobs where workshop_id = $1', [own.id])
+  const slips = () => rows('select * from slips where job_id in (select id from jobs where workshop_id = $1)', [own.id])
+
+  await t.test('new job', async () => {
+    await goto(`${SITE}/workshop/new`)
+    await ready('Save and add')
+    await run(`document.getElementById('itemType').focus()`)
+    await run(`(() => { const s = document.getElementById('itemType'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, 'laptop'); s.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    for (const [id, text] of [['itemName', 'Twice laptop'], ['customerName', customer.customerName], ['customerPhone', customer.customerPhone]]) await type(id, text)
+    await tapUntil('the job page opens', () => run(`/jobs\\/[0-9a-f-]{36}$/.test(location.pathname) && document.querySelector('h1').textContent === 'Twice laptop'`))
+    assert.equal((await jobs()).length, 1)
+  })
+
+  await t.test('add a fault', async () => {
+    const [job] = await jobs()
+    await goto(`${SITE}/workshop/jobs/${job.id}`)
+    await ready('Save this fault')
+    await choosePhoto()
+    await type('note', 'Tapped twice')
+    await run(`document.querySelector('input[value=fix_soon]').click()`)
+    await run(`(() => { const s = document.getElementById('condition'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, 'none'); s.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await type('labour', '5,000')
+    await tapUntil('the fault shows', () => run(`!!${button('Delete this draft')}`))
+    assert.equal((await slips()).length, 1)
+  })
+
+  await t.test('forms that stay on the page work again after saving', async () => {
+    for (const note of ['First edit', 'Second edit']) {
+      await ready('Edit')
+      await tap(button('Edit'))
+      await ready('Save')
+      await run(`document.getElementById('note').value = ''`)
+      await type('note', note)
+      await tap(SUBMIT)
+      await until(`${note} shows`, () => run(`document.querySelector('main .note')?.textContent === ${JSON.stringify(note)} && !document.getElementById('note')`))
+      assert.equal((await slips())[0].note, note)
+    }
+    await goto(`${SITE}/workshop`)
+    for (const name of ['First name', 'Second name']) {
+      await ready('Change name')
+      await tap(button('Change name'))
+      await ready('Save the name')
+      await run(`document.getElementById('workshopName').value = ''`)
+      await type('workshopName', name)
+      await tap(SUBMIT)
+      await until(`${name} shows`, () => run(`document.querySelector('.workshop-name strong')?.textContent === ${JSON.stringify(name)}`))
+    }
+  })
+
+  await t.test('a form works again after a mistake', async () => {
+    await goto(`${SITE}/workshop/new`)
+    await ready('Save and add')
+    for (let i = 0; i < 2; i++) {
+      await tap(SUBMIT)
+      await until('the mistake shows', () => run(`!!document.getElementById('itemName-error')`))
+      await ready('Save and add')
+    }
+    assert.equal((await jobs()).length, 1)
+  })
+
+  await t.test('sign in', async () => {
+    await send('Network.clearBrowserCookies')
+    await goto(`${SITE}/workshop`)
+    await ready('Sign in')
+    await type('email', staff.email)
+    await type('password', staff.password)
+    assert.equal(await tapUntil('the jobs list opens', () => run(`document.body.innerText.includes('Twice laptop')`)), 1, 'one tap is enough')
+  })
 })
