@@ -20,7 +20,10 @@ export async function readVoice(value: unknown): Promise<{ voice?: Buffer | null
   return { error: PROBLEMS[checked?.problem ?? 'unreadable'] }
 }
 
-/** Sends a voice message, or the part that was asked for. An iPhone plays nothing without this. */
+/**
+ * Sends a voice message, or the part that was asked for. Our player asks for the whole file and plays it from memory,
+ * because the live site drops Content-Length and the total size, and an iPhone can't play parts without the total.
+ */
 export function voiceReply(request: Request, audio: Buffer | null) {
   if (!audio) return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } })
   const size = audio.length

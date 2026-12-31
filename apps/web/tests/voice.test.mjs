@@ -60,7 +60,7 @@ describe('voice message', needsStaff, () => {
     const job = await sentJob()
     assert.ok(job.html.includes(HEAR))
     const tag = job.html.match(/<audio[^>]*>/)[0]
-    assert.ok(tag.includes(`/s/${job.token}/voice/${job.voiceId}`) && tag.includes('preload="none"') && !/autoplay/i.test(tag), tag)
+    assert.ok(job.html.includes(job.voiceId) && !/ src=|autoplay/i.test(tag), `it has nothing to load before a tap: ${tag}`)
     for (const text of [fault.note, '₦110,000', 'Not safe to use']) assert.ok(job.html.includes(text), 'the written details stay')
     const page = await (await get(`/workshop/jobs/${job.jobId}`, staff.cookie)).text()
     assert.ok(page.includes(`/workshop/voice/${job.voiceId}`))
@@ -106,7 +106,7 @@ describe('voice message', needsStaff, () => {
     assert.equal((await post(`/api/workshop/slips/${other.slipId}`, form('none'), { cookie: stranger.cookie })).status, 409)
   })
 
-  test('parts of the file can be asked for, as an iPhone does', async () => {
+  test('parts of the file can be asked for', async () => {
     const job = await sentJob()
     for (const [path, cookie] of [[`/s/${job.token}/voice/${job.voiceId}`], [`/workshop/voice/${job.voiceId}`, staff.cookie]]) {
       const ask = async (range) => {
@@ -276,7 +276,12 @@ describe('voice message', needsStaff, () => {
       browser = await openBrowser(['--use-fake-device-for-media-stream'])
       // Remember every microphone track, to see that each one is really switched off, and every sound that plays.
       await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: `
-        window.tracks = []; window.asked = 0; window.plays = 0; window.blocked = []
+        window.tracks = []; window.asked = 0; window.plays = 0; window.blocked = []; window.made = []; window.freed = []; window.fetched = []
+        const { createObjectURL, revokeObjectURL } = URL
+        URL.createObjectURL = (b) => { const url = createObjectURL.call(URL, b); window.made.push({ url, type: b.type, size: b.size }); return url }
+        URL.revokeObjectURL = (url) => { window.freed.push(url); revokeObjectURL.call(URL, url) }
+        const realFetch = window.fetch
+        window.fetch = (what, ...rest) => { window.fetched.push(String(what?.url ?? what)); return realFetch(what, ...rest) }
         document.addEventListener('securitypolicyviolation', (e) => window.blocked.push(e.violatedDirective + ' ' + e.blockedURI))
         const real = navigator.mediaDevices?.getUserMedia.bind(navigator.mediaDevices)
         if (real) navigator.mediaDevices.getUserMedia = async (...a) => { window.asked++; const s = await real(...a); window.tracks.push(...s.getTracks()); return s }
@@ -303,10 +308,10 @@ describe('voice message', needsStaff, () => {
       await browser.run(`(() => { const s = document.getElementById('condition'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, 'new'); s.dispatchEvent(new Event('change', { bubbles: true })) })()`)
     }
     /** The sound really moves forward, and the site's own security rules are on and blocked nothing. */
-    async function heard(from) {
+    async function heard() {
       const player = 'document.querySelector("audio")'
       await until('it plays', () => browser.run(`window.plays === 1 && ${player}.currentTime > 0.2`))
-      assert.ok((await browser.run(`${player}.currentSrc`)).startsWith(from))
+      assert.ok((await browser.run(`${player}.currentSrc`)).startsWith('blob:'), 'it plays from memory')
       assert.deepEqual(await browser.run('window.blocked'), [])
       const rules = (await fetch(await browser.run('location.href'), { headers: { cookie: staff.cookie } })).headers.get('content-security-policy')
       assert.match(rules, /media-src 'self' blob:/)
@@ -328,7 +333,10 @@ describe('voice message', needsStaff, () => {
       await until('Play shows', () => browser.run(`!!${button('▶ Play')}`))
       assert.equal(await allOff(), true, 'the microphone is off')
       await press('▶ Play')
-      await heard('blob:')
+      const asked = browser.requests.length
+      await heard()
+      assert.deepEqual(await browser.run(`window.fetched.filter((url) => url.startsWith('blob:') || url.includes('/voice/'))`), [], 'an unsaved recording is played directly')
+      assert.equal(browser.requests.slice(asked).filter((r) => r.url.includes('/voice/')).length, 0)
       await press('Delete')
       await press('Record')
       await says('0:01 of 0:')
@@ -344,7 +352,7 @@ describe('voice message', needsStaff, () => {
       const sounds = () => browser.requests.filter((r) => r.url.includes(`/s/${job.token}/voice/`)).length
       assert.deepEqual([await browser.run('window.plays'), sounds()], [0, 0], 'it never plays or downloads by itself')
       await press('▶ Play')
-      await heard(`${SITE}/s/`)
+      await heard()
       assert.ok(await browser.run(`(() => { const a = document.querySelector('audio'); return a.duration > 0.9 && a.duration < 5 })()`), 'the length is right')
     })
 
@@ -391,6 +399,192 @@ describe('voice message', needsStaff, () => {
       await press('Save this fault')
       await until('it is saved', () => newest(jobId))
       assert.equal((await newest(jobId)).voice_id, null)
+    })
+
+    describe('a saved message, with replies like the live site', () => {
+      const ERROR = 'This voice message could not play here. Please read the written note.'
+      let asked // what the page asked for
+      let reply // how the next replies go: 'ok', 'fails', 'missing', or a promise to wait for
+      before(async () => {
+        // The live site drops Content-Length, and the total size of a part.
+        browser.on('Fetch.requestPaused', async ({ requestId, request }) => {
+          const range = Object.entries(request.headers).find(([name]) => name.toLowerCase() === 'range')?.[1]
+          asked.push({ url: request.url, range })
+          const how = await reply
+          const answer = async () => {
+            if (how === 'fails') return browser.send('Fetch.failRequest', { requestId, errorReason: 'ConnectionReset' })
+            if (how === 'missing') return browser.send('Fetch.fulfillRequest', { requestId, responseCode: 404, body: '' })
+            const body = Buffer.from(await (await fetch(request.url)).arrayBuffer())
+            const [, from, to] = /^bytes=(\d+)-(\d*)$/.exec(range ?? '') ?? []
+            const part = from ? body.subarray(Number(from), to ? Number(to) + 1 : undefined) : body
+            const headers = { 'content-type': 'audio/mp4', 'accept-ranges': 'bytes', 'cache-control': 'no-store', ...(from && { 'content-range': `bytes ${from}-${Number(from) + part.length - 1}/*` }) }
+            return browser.send('Fetch.fulfillRequest', {
+              requestId, responseCode: from ? 206 : 200, body: part.toString('base64'), responseHeaders: Object.entries(headers).map(([name, value]) => ({ name, value })),
+            })
+          }
+          await answer().catch(() => {}) // the page may have stopped the download
+        })
+        await browser.send('Fetch.enable', { patterns: [{ urlPattern: '*/voice/*' }] })
+      })
+      after(() => browser.send('Fetch.disable'))
+
+      const player = (n = 0) => `document.querySelectorAll('audio')[${n}]`
+      const playButton = (n = 0) => `${player(n)}.parentElement.querySelector('button')`
+      const words = (n = 0) => browser.run(`${playButton(n)}.innerText.trim()`)
+      const tap = (n = 0) => browser.tap(playButton(n))
+      const sounding = (n = 0) => until('it plays', () => browser.run(`!${player(n)}.paused && ${player(n)}.currentTime > 0 && ${playButton(n)}.innerText.includes('Pause')`))
+      const shows = (text) => browser.run(`document.querySelector('main').innerText.includes(${JSON.stringify(text)})`)
+      async function open(job) {
+        asked = []
+        reply = 'ok'
+        await browser.goto(`${SITE}/s/${job.token}`)
+        await says(HEAR)
+        await pause(700) // time for the page to become ready to tap
+        // The test sound is short, so play it slowly.
+        await browser.run(`document.addEventListener('play', (e) => { e.target.playbackRate = 0.1 }, true)`)
+        assert.deepEqual([asked, await browser.run('window.made.length')], [[], 0], 'nothing is downloaded before a tap')
+      }
+
+      test('the whole file is downloaded once, without asking for parts, and played from memory', async () => {
+        const job = await sentJob()
+        const path = `${SITE}/s/${job.token}/voice/${job.voiceId}`
+        // The stand-in really answers the way the live site does.
+        asked = []
+        reply = 'ok'
+        await browser.goto(`${SITE}/s/${job.token}`)
+        await browser.run(`fetch(${JSON.stringify(path)}, { headers: { range: 'bytes=0-1' } }).then((r) => { window.part = [r.status, r.headers.get('content-range'), r.headers.get('content-length')] }), 0`)
+        assert.deepEqual(await until('a part comes back', () => browser.run('window.part')), [206, 'bytes 0-1/*', null])
+
+        await open(job)
+        await tap()
+        await sounding()
+        assert.deepEqual(asked, [{ url: path, range: undefined }])
+        const [{ size }] = await voices(job.jobId)
+        const [made] = await browser.run('window.made')
+        assert.deepEqual([made.type, made.size, await browser.run(`${player()}.currentSrc`)], ['audio/mp4', size, made.url])
+        assert.deepEqual(await browser.run('window.blocked'), [])
+
+        await tap()
+        await until('it stops', async () => (await browser.run(`${player()}.paused`)) && (await words()) === '▶ Play')
+        await tap()
+        await sounding()
+        assert.deepEqual([asked.length, await browser.run('window.made.length')], [1, 1], 'a second tap downloads nothing')
+      })
+
+      test('a slow download shows Loading, and more taps do nothing', async () => {
+        await open(await sentJob())
+        let finish
+        reply = new Promise((resolve) => { finish = resolve })
+        await tap()
+        await says('Loading…')
+        for (let i = 0; i < 4; i++) await tap()
+        await pause(500)
+        assert.deepEqual([asked.length, await words(), await browser.run(`${player()}.paused`)], [1, 'Loading…', true])
+        finish('ok')
+        await sounding()
+        assert.deepEqual([asked.length, await browser.run('window.made.length')], [1, 1])
+      })
+
+      test('a failed download shows the message, and the next tap tries again', async () => {
+        await open(await sentJob())
+        for (const how of ['fails', 'missing']) {
+          reply = how
+          const before = asked.length
+          await tap()
+          await until(`${how}: the message shows`, async () => asked.length === before + 1 && (await words()) === '▶ Play' && shows(ERROR))
+        }
+        reply = 'ok'
+        await tap()
+        await sounding()
+        assert.deepEqual([asked.length, await shows(ERROR)], [3, false])
+      })
+
+      test('a phone that refuses to play after the download asks for one more tap, which plays at once', async () => {
+        await open(await sentJob())
+        await browser.run(`(() => {
+          const { play } = HTMLMediaElement.prototype
+          window.during = []
+          HTMLMediaElement.prototype.play = function () {
+            window.during.push(window.event?.type ?? 'nothing')
+            if (window.during.length === 1) return Promise.reject(new DOMException('Not allowed', 'NotAllowedError'))
+            return play.call(this)
+          }
+        })()`)
+        await tap()
+        await says('Ready. Tap Play again.')
+        assert.deepEqual([await words(), await shows(ERROR)], ['▶ Play', false])
+        await tap()
+        await sounding()
+        assert.equal((await browser.run('window.during'))[1], 'click', 'play() runs inside the tap itself')
+        assert.deepEqual([asked.length, await shows('Ready. Tap Play again.')], [1, false])
+      })
+
+      test('leaving the page stops the download and the sound, and frees the memory', async () => {
+        const job = await sentJob()
+        const stopped = '[window.sound.paused, window.freed.length === 1 && window.freed[0] === window.made[0].url]'
+        const leaving = {
+          'moving to another page inside the app': async () => {
+            await browser.run(`window.next.router.push('/s/${job.token}/bill')`)
+            await until('the bill opens', () => browser.run(`location.pathname.endsWith('/bill') && !document.querySelector('audio')`))
+          },
+          'closing the page or opening another site': () => browser.run(`window.dispatchEvent(new PageTransitionEvent('pagehide'))`),
+        }
+        for (const [how, leave] of Object.entries(leaving)) {
+          await open(job)
+          await tap()
+          await sounding()
+          await browser.run(`window.sound = ${player()}, 0`)
+          await leave()
+          assert.deepEqual(await browser.run(stopped), [true, true], how)
+        }
+
+        await open(job)
+        let finish
+        reply = new Promise((resolve) => { finish = resolve })
+        await browser.run(`(() => { const { abort } = AbortController.prototype; window.aborted = 0; AbortController.prototype.abort = function (...a) { window.aborted++; return abort.apply(this, a) } })()`)
+        await tap()
+        await says('Loading…')
+        await browser.run(`window.dispatchEvent(new PageTransitionEvent('pagehide'))`)
+        await until('Play shows again', async () => (await words()) === '▶ Play')
+        finish('ok')
+        await pause(700)
+        assert.deepEqual(await browser.run(`[window.aborted > 0, window.made.length, ${player()}.paused]`), [true, 0, true])
+        reply = 'ok'
+        await tap() // coming back to the page, it still works
+        await sounding()
+      })
+
+      test('with two messages, starting one stops the other', async () => {
+        const jobId = await newJob()
+        for (let i = 0; i < 2; i++) await ok(await add(jobId, aac), 201)
+        await open(await send(jobId))
+        await tap(0)
+        await sounding(0)
+        await tap(1)
+        await sounding(1)
+        assert.deepEqual([await browser.run(`${player(0)}.paused`), await words(0)], [true, '▶ Play'])
+        await tap(0)
+        await sounding(0)
+        assert.deepEqual([await browser.run(`${player(1)}.paused`), asked.length], [true, 2], 'both are kept')
+
+        // One that finishes downloading late never talks over the one tapped after it.
+        const other = await newJob()
+        for (let i = 0; i < 2; i++) await ok(await add(other, aac), 201)
+        await open(await send(other))
+        let finish
+        reply = new Promise((resolve) => { finish = resolve })
+        await tap(0)
+        await until('the first is loading', async () => asked.length === 1)
+        reply = 'ok'
+        await tap(1)
+        await sounding(1)
+        finish('ok')
+        await until('the first is ready', async () => (await words(0)) === '▶ Play')
+        assert.deepEqual(await browser.run(`[${player(0)}.paused, ${player(1)}.paused]`), [true, false])
+        await tap(0)
+        await sounding(0)
+        assert.deepEqual([await browser.run(`${player(1)}.paused`), asked.length], [true, 2])
+      })
     })
   })
 })

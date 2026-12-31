@@ -34,6 +34,7 @@ export async function openBrowser(flags = []) {
 
   let last = 0
   const waiting = new Map()
+  const listeners = new Map()
   const requests = [] // every address the browser asks for
   const send = (method, params = {}) => new Promise((resolve, reject) => {
     waiting.set(++last, { resolve, reject })
@@ -42,7 +43,7 @@ export async function openBrowser(flags = []) {
   socket.onmessage = ({ data }) => {
     const { id, result, error, method, params } = JSON.parse(data)
     if (method === 'Network.requestWillBeSent') requests.push({ url: params.request.url, method: params.request.method, type: params.type })
-    if (!id) return
+    if (!id) return listeners.get(method)?.(params)
     if (error) waiting.get(id).reject(new Error(error.message))
     else waiting.get(id).resolve(result)
     waiting.delete(id)
@@ -58,6 +59,8 @@ export async function openBrowser(flags = []) {
 
   return {
     send, run, requests,
+    /** Calls back for each event of one kind that the browser reports. */
+    on: (method, listener) => listeners.set(method, listener),
     scripts: (on) => send('Emulation.setScriptExecutionDisabled', { value: !on }),
     async goto(url) {
       await send('Page.navigate', { url })
