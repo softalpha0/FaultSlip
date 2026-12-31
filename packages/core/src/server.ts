@@ -2,6 +2,8 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { warningWords, type ItemType } from './item'
 import type { SlipContent } from './slip'
 
+export { cleanVoice } from './voice-file'
+
 export const PHOTO_MAX_BYTES = 200 * 1024
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex')
 
@@ -12,10 +14,10 @@ export const hashLinkToken = (token: string) =>
 
 /**
  * Stands for exactly what one customer page showed. The page sends it back with
- * the answer; if anything differs from the saved slip, the answer is refused.
+ * the answer, voice message included; if anything differs from the saved slip, the answer is refused.
  */
 export function slipFingerprint(
-  slip: SlipContent & { id: string; version: number; photoId: string },
+  slip: SlipContent & { id: string; version: number; photoId: string; voiceId?: string | null },
   item: { type: ItemType; name: string },
 ) {
   const { label, text } = warningWords(slip.warning, item.type)
@@ -23,6 +25,7 @@ export function slipFingerprint(
     JSON.stringify([
       slip.id, slip.version, slip.photoId, slip.note, slip.warning, label, text,
       slip.condition, slip.partKobo, slip.labourKobo, item.type, item.name,
+      ...(slip.voiceId ? [slip.voiceId] : []), // left out when there is none, so slips sent before this still match
     ]),
   )
 }

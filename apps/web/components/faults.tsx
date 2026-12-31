@@ -2,6 +2,7 @@
 import { type Answer, bySeriousness, type FaultView, formatNaira, type ItemType } from '@faultslip/core'
 import { useEffect, useRef, useState } from 'react'
 import { formatTime, SlipDetails, WarningBox } from './slip-view'
+import { VoicePlayer } from './voice-player'
 
 export type Outcome =
   | { status: 'saved' }
@@ -14,6 +15,7 @@ interface Props {
   faults: FaultView[]
   photoUrl: (photoId: string) => string
   photoAlt: string
+  voiceUrl?: (voiceId: string) => string
   answer: (slipId: string, answer: Answer) => Promise<Outcome>
   /** Loads the newest details. The cards then update by themselves. */
   reload: () => void
@@ -29,7 +31,7 @@ export function Faults({ faults, ...props }: Props) {
 
 type CardProps = Omit<Props, 'faults'> & { fault: FaultView; number: string }
 
-function FaultCard({ fault, number, item, photoUrl, photoAlt, answer, reload, reloading }: CardProps) {
+function FaultCard({ fault, number, item, photoUrl, photoAlt, voiceUrl, answer, reload, reloading }: CardProps) {
   const { slip, standing } = fault
   const { decision } = slip
   const [refusingId, setRefusingId] = useState('')
@@ -87,6 +89,9 @@ function FaultCard({ fault, number, item, photoUrl, photoAlt, answer, reload, re
         </p>
       )}
       <img className="photo" src={photoUrl(slip.photoId)} alt={photoAlt} />
+      {slip.voiceId && voiceUrl && (
+        <div className="voice"><strong>Hear the workshop explain</strong><VoicePlayer key={slip.voiceId} src={voiceUrl(slip.voiceId)} label="hear the workshop explain" /></div>
+      )}
       <WarningBox level={slip.warning} item={item} shown={decision ? { label: decision.warningLabel, text: decision.warningShown } : undefined} />
       <SlipDetails slip={slip} />
 

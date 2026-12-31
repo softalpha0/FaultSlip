@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   billMessage, bySeriousness, customerFaults, type Decision, faultsMessage, formatNaira, ITEMS, type ItemType, makeBill, parseNaira, readAnswer,
-  readJob, readSlip, readWorkshopName, type SlipRecord, WARNINGS, warningWords, whatsAppLink, whatsAppNumber,
+  readJob, readSlip, readWorkshopName, type SlipRecord, voiceSecondsAt, WARNINGS, warningWords, whatsAppLink, whatsAppNumber,
 } from './index'
-import { cleanJpeg, hashLinkToken, newLinkToken, PHOTO_MAX_BYTES, slipFingerprint } from './server'
+import { aac, fakes, opus, voiceOf } from '../samples/voices'
+import { cleanJpeg, cleanVoice, hashLinkToken, newLinkToken, PHOTO_MAX_BYTES, slipFingerprint } from './server'
 
 describe('money', () => {
   it('reads naira into whole kobo', () => {
@@ -200,5 +201,52 @@ describe('whatsapp', () => {
     const link = new URL(whatsAppLink('08031234567', 'Hello Ada & co. https://x.test/s/a?b=1'))
     expect(link.pathname).toBe('/2348031234567')
     expect(link.searchParams.get('text')).toBe('Hello Ada & co. https://x.test/s/a?b=1')
+  })
+})
+
+describe('voice message', () => {
+  const length = (audio: Buffer) => audio.readUInt32BE(audio.indexOf('mvhd') + 20) / 1000 // the length the file states
+
+  it('turns what a browser records into a plain MP4 with the right length', () => {
+    for (const [raw, seconds] of [[aac, 1.88], [opus, 2.76]] as const) {
+      const clean = cleanVoice(raw)
+      if (!clean.ok) throw new Error(clean.problem)
+      expect(length(clean.audio)).toBeCloseTo(seconds, 1)
+      expect(clean.audio.includes('moof')).toBe(false)
+      expect(cleanVoice(clean.audio)).toEqual(clean) // an ordinary MP4 is read too, and nothing is lost
+    }
+  })
+  it('drops anything hidden in the file', () => {
+    const extra = Buffer.concat([aac, Buffer.from([0, 0, 0, 14]), Buffer.from('udtaSECRET')])
+    const clean = cleanVoice(extra)
+    expect(clean.ok && !clean.audio.includes('SECRET')).toBe(true)
+  })
+  it('measures the length from the sound itself', () => {
+    expect(cleanVoice(voiceOf(30)).ok).toBe(true)
+    expect(cleanVoice(voiceOf(33))).toEqual({ ok: false, problem: 'too_long' })
+  })
+  it('refuses a big file, and anything that is not a voice message', () => {
+    expect(cleanVoice(voiceOf(20, 400))).toEqual({ ok: false, problem: 'too_big' })
+    for (const [name, bytes] of Object.entries(fakes)) expect(cleanVoice(bytes), name).toEqual({ ok: false, problem: 'unreadable' })
+  })
+  it('never breaks on a damaged file', () => {
+    for (let at = 0; at < 1400; at++) {
+      for (const value of [0, 0xff]) {
+        const damaged = Buffer.from(aac)
+        damaged[at] = value
+        expect(typeof cleanVoice(damaged).ok).toBe('boolean')
+      }
+    }
+  })
+  it('shortens the timer when a phone records at a higher rate', () => {
+    expect([32_000, 64_000, 96_000, 128_000, 0, NaN].map(voiceSecondsAt)).toEqual([30, 30, 20, 15, 30, 30])
+  })
+  it('is part of what the customer answers, and slips without one keep the fingerprint they had', () => {
+    const slip = { id: '1', version: 1, photoId: 'p', note: 'n', warning: 'can_wait', condition: 'new', partKobo: 1, labourKobo: 2 } as const
+    const item = { type: 'car', name: 'Saloon' } as const
+    const all = [slip, { ...slip, voiceId: 'a' }, { ...slip, voiceId: 'b' }].map((s) => slipFingerprint(s, item))
+    expect(new Set(all).size).toBe(3)
+    expect(slipFingerprint({ ...slip, voiceId: null }, item)).toBe(all[0])
+    expect(all[0]).toBe('f9d62f81e241694322732e5a953bb5e979354f26f912ba65140ee20074cb24df')
   })
 })

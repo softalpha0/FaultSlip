@@ -35,6 +35,7 @@ export function LiveFaults({ token, fingerprints, ...props }: Props) {
       reload={() => startReload(() => router.refresh())}
       reloading={reloading}
       photoUrl={(id) => `/s/${token}/photo/${id}`}
+      voiceUrl={(id) => `/s/${token}/voice/${id}`}
     />
   )
 }

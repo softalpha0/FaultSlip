@@ -22,11 +22,11 @@ FaultSlip works for any item, but we have no story from those trades yet.
 ## What it does
 
 1. The repairer signs in, makes a job for any item (car, phone, laptop, generator, AC, appliance or other), and adds each
-   fault: a photo, a note, a warning level and a price.
+   fault: a photo, a note, a warning level and a price. They can add a voice message of up to 30 seconds.
 2. One tap opens WhatsApp with the private link ready to send, and a message that names the workshop. The link preview
    shows nothing about the customer, the fault or the price.
-3. The customer opens it with no login. For each fault they tap **Approve ₦…**, or **Don't fix it** and then
-   **I understand, don't fix it**.
+3. The customer opens it with no login, and can tap to hear the voice message if there is one. For each fault they tap
+   **Approve ₦…**, or **Don't fix it** and then **I understand, don't fix it**.
 4. The answer is saved with the exact warning, price and time, and is locked.
 5. If the price changes, the repairer sends a new version and the customer answers again. The earlier answer stays saved.
 6. The final bill holds only approved work. It also lists the warnings the customer refused. The repairer can take work off
@@ -37,7 +37,7 @@ The warning words follow the item: a car is "Not safe to drive", anything else i
 **Try it** gives each visitor their own sample, which is deleted after about a day. If the database can't be reached, a
 saved copy opens instead and says it is only a sample. Its pictures are our own drawings, and its prices are made up.
 
-Not built yet: voice notes, saved repairs, history and totals.
+Not built yet: saved repairs, history and totals.
 
 ## How the record is protected
 
@@ -51,11 +51,18 @@ Not built yet: voice notes, saved repairs, history and totals.
   its hash is stored. It opens one job and expires after 90 days.
 - **Each workshop sees only its own jobs.** Public sign-up is off. A staff login needs the workshop code once.
 - **Photos lose their location.** The phone shrinks the photo to 150 KB or less, and the server strips metadata again.
+- **A voice message is an extra, never a replacement.** The photo, note, warning and price are always needed. The message
+  is locked and private like the photo, and is part of the fingerprint. A new version never copies the old message,
+  because it may say the old price. The server reads the sound itself: AAC or Opus in an MP4 file, 30 seconds and 250 KB
+  at most.
 
 Limits to know about:
 
 - Anyone who has the link can answer. FaultSlip records the choice, but it does not prove who tapped, and it is not a
   legal signature.
+- Voice recording is tested in Edge on a computer with a pretend microphone, not yet on a real iPhone or Android phone.
+  Some browsers record at a higher rate than we ask for. There the timer stops sooner, at about 20 seconds, to stay under
+  250 KB.
 - Whoever controls the AWS account could remove the database locks.
 
 ## Layout
@@ -64,7 +71,7 @@ Limits to know about:
 |---|---|
 | `apps/web` | Next.js app and the full path tests |
 | `migrations` | The database: tables, locks and access rules |
-| `packages/core` | Rules for money, wording, slips, answers, the bill, links and photos, with their tests |
+| `packages/core` | Rules for money, wording, slips, answers, the bill, links, photos and voice messages, with their tests |
 | `evidence` | Proof for the hackathon and test results |
 
 ## Run it
@@ -88,8 +95,9 @@ npm run typecheck
 
 The full path tests need the app running. They check the answers, the bill, the database locks and what a stranger can
 reach. Use a test database: they leave made-up jobs behind.
-The forms test also needs Edge or Chrome. It sends each form with JavaScript off and checks that nothing typed reaches the address. The home page
-test needs only `SITE` and a browser.
+The voice and forms tests also need Edge or Chrome. The voice test records with a pretend microphone. The forms test
+sends each form with JavaScript off and checks that nothing typed reaches the address. The home page test needs only
+`SITE` and a browser.
 
 ```sh
 cd apps/web

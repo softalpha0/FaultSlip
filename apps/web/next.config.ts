@@ -6,6 +6,7 @@ const csp = [
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data:",
+  "media-src 'self' blob:", // blob: is a voice message that is not saved yet
   `connect-src 'self'${dev ? ' ws:' : ''}`,
   "object-src 'none'",
   "base-uri 'none'",

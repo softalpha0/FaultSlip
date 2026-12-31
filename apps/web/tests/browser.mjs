@@ -23,10 +23,10 @@ export async function until(what, check, ms = 30_000) {
   throw new Error(`Never happened: ${what}`)
 }
 
-export async function openBrowser() {
+export async function openBrowser(flags = []) {
   if (!program) throw new Error('No Edge or Chrome found. Set BROWSER to its path.')
   const folder = await mkdtemp(join(tmpdir(), 'faultslip-browser-'))
-  const child = spawn(program, ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', `--user-data-dir=${folder}`, 'about:blank'], { stdio: 'ignore' })
+  const child = spawn(program, ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', ...flags, `--user-data-dir=${folder}`, 'about:blank'], { stdio: 'ignore' })
   const port = await until('the browser starts', async () => (await readFile(join(folder, 'DevToolsActivePort'), 'utf8')).split('\n')[0])
   const tab = await until('a tab opens', async () => (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page'))
   const socket = new WebSocket(tab.webSocketDebuggerUrl)

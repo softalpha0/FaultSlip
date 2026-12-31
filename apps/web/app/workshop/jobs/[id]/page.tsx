@@ -2,6 +2,7 @@ import { faultsMessage, type ItemType, makeBill, type SlipRecord } from '@faults
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { formatTime, SlipDetails, WarningBox } from '@/components/slip-view'
+import { VoicePlayer } from '@/components/voice-player'
 import { UUID } from '@/lib/http'
 import { currentStaff } from '@/lib/session'
 import { getJob, getWorkshopName } from '@/lib/store'
@@ -88,6 +89,7 @@ function Version({ slip, item }: { slip: SlipRecord; item: ItemType }) {
       </p>
       {decision && <p>{decision.answer === 'approved' ? 'Approved' : 'Refused'} {formatTime(decision.decidedAt)}. This answer is locked.</p>}
       <img className="photo" src={`/workshop/photo/${slip.photoId}`} alt="The fault" loading="lazy" />
+      {slip.voiceId && <div className="voice"><strong>Voice message</strong><VoicePlayer src={`/workshop/voice/${slip.voiceId}`} label={`voice message, version ${slip.version}`} /></div>}
       <WarningBox level={slip.warning} item={item} shown={decision ? { label: decision.warningLabel, text: decision.warningShown } : undefined} />
       <SlipDetails slip={slip} />
     </>

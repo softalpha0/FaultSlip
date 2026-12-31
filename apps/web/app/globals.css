@@ -10,6 +10,11 @@ a { color: var(--main); }
 .lead { font-size: 1.15rem; }
 .card { background: #fff; border: 1px solid var(--line); border-radius: .75rem; padding: 1rem; margin: 1rem 0; scroll-margin-top: 1rem; }
 .photo { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #e6eaee; border-radius: .5rem; }
+.voice { margin: 1rem 0 0; }
+.voice strong, .voice-field > strong { display: block; }
+.voice-field { margin: 1rem 0 0; }
+.voice-field [role=timer] { font-weight: 700; font-variant-numeric: tabular-nums; }
+.voice-field .soft { margin: .4rem 0 0; }
 .warning { border-left: .35rem solid var(--soft); background: #eef1f4; padding: .75rem 1rem; margin: 1rem 0; border-radius: .25rem; }
 .warning.fix_soon { border-color: #a35b00; background: #fff4e2; }
 .warning.not_safe { border-color: var(--stop); background: #fdeeee; }

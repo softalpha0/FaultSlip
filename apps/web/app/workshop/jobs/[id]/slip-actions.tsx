@@ -3,18 +3,14 @@ import type { ItemType, SlipRecord } from '@faultslip/core'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { SlipFields } from '@/components/fields'
+import { useVoice, VoiceField } from '@/components/voice-recorder'
 import { post } from '@/lib/post'
 import { useForm } from '@/lib/use-form'
 
 /** Change a slip, or delete one that was never sent. */
 export function SlipActions({ slip, item }: { slip: SlipRecord; item: ItemType }) {
-  const router = useRouter()
   const [open, setOpen] = useState(false)
   const draft = slip.state === 'draft'
-  const { busy, blocked, errors, error, onSubmit } = useForm(
-    (form) => post(`/api/workshop/slips/${slip.id}`, Object.fromEntries(form)),
-    () => { setOpen(false); router.refresh() },
-  )
   if (!open) {
     return (
       <>
@@ -23,14 +19,33 @@ export function SlipActions({ slip, item }: { slip: SlipRecord; item: ItemType }
       </>
     )
   }
+  return <EditSlip slip={slip} item={item} draft={draft} close={() => setOpen(false)} />
+}
+
+function EditSlip({ slip, item, draft, close }: { slip: SlipRecord; item: ItemType; draft: boolean; close: () => void }) {
+  const router = useRouter()
+  const voice = useVoice(draft && slip.voiceId ? `/workshop/voice/${slip.voiceId}` : undefined)
+  const { busy, blocked, errors, error, onSubmit } = useForm(
+    (form) => {
+      voice.addTo(form)
+      return post(`/api/workshop/slips/${slip.id}`, form)
+    },
+    () => { close(); router.refresh() },
+  )
   return (
     <form method="post" onSubmit={onSubmit} noValidate>
       <h3>{draft ? 'Edit this draft' : 'Make a new version'}</h3>
       {!draft && <p>The customer must answer the new version. What they already answered stays saved.</p>}
+      <VoiceField voice={voice} errors={errors} />
+      {slip.voiceId && (
+        <p className="notice">
+          {draft ? 'If you change the price, check that the voice message still matches.' : 'The earlier voice message is not copied, because it may say the old price. Record a new one if you want.'}
+        </p>
+      )}
       <SlipFields errors={errors} item={item} slip={slip} />
       {error && <p className="error" role="alert">{error}</p>}
-      <button disabled={blocked}>{busy ? 'Saving…' : 'Save'}</button>
-      <button type="button" className="plain" onClick={() => setOpen(false)}>Cancel</button>
+      <button disabled={blocked || voice.busy}>{busy ? 'Saving…' : 'Save'}</button>
+      <button type="button" className="plain" onClick={close}>Cancel</button>
     </form>
   )
 }

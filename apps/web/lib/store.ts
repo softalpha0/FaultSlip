@@ -24,7 +24,7 @@ const toJob = (row: JobRow): Job => ({
 })
 
 interface SlipRow {
-  id: string; job_id: string; fault_id: string; photo_id: string; version: number; note: string; warning: Warning
+  id: string; job_id: string; fault_id: string; photo_id: string; voice_id: string | null; version: number; note: string; warning: Warning
   condition: Condition; part_kobo: number; labour_kobo: number; state: SlipState; not_done_at: Date | null
 }
 interface DecisionColumns {
@@ -40,7 +40,7 @@ function toSlip(row: SlipRow & Partial<DecisionColumns>, item: ItemType): SlipRe
       }
     : null
   return {
-    id: row.id, faultId: row.fault_id, version: row.version, photoId: row.photo_id, note: row.note,
+    id: row.id, faultId: row.fault_id, version: row.version, photoId: row.photo_id, voiceId: row.voice_id, note: row.note,
     warning: row.warning, condition: row.condition, partKobo: row.part_kobo, labourKobo: row.labour_kobo,
     state: row.state, notDoneAt: row.not_done_at?.toISOString() ?? null, decision,
   }
@@ -107,7 +107,21 @@ export async function workshopPhoto(workshopId: string, photoId: string) {
   return row?.image ?? null
 }
 
-export async function addSlip(workshopId: string, jobId: string, slip: SlipContent, photo: Buffer) {
+export async function workshopVoice(workshopId: string, voiceId: string) {
+  const [row] = await query<{ audio: Buffer }>(
+    'select v.audio from voices v join jobs j on j.id = v.job_id where v.id = $1 and j.workshop_id = $2',
+    [voiceId, workshopId],
+  )
+  return row?.audio ?? null
+}
+
+async function saveVoice(db: pg.PoolClient, jobId: string, voice?: Buffer | null) {
+  if (!voice) return null
+  const { rows: [saved] } = await db.query<{ id: string }>('insert into voices (job_id, audio) values ($1, $2) returning id', [jobId, voice])
+  return saved!.id
+}
+
+export async function addSlip(workshopId: string, jobId: string, slip: SlipContent, photo: Buffer, voice?: Buffer | null) {
   return transaction(async (db) => {
     const { rowCount } = await db.query(
       `select 1 from jobs j where j.id = $1 and j.workshop_id = $2
@@ -118,8 +132,8 @@ export async function addSlip(workshopId: string, jobId: string, slip: SlipConte
       'insert into photos (job_id, image) values ($1, $2) returning id', [jobId, photo],
     )
     await db.query(
-      `insert into slips (job_id, photo_id, note, warning, condition, part_kobo, labour_kobo)
-       values ($1, $2, $3, $4, $5, $6, $7)`, [jobId, picture!.id, ...contentValues(slip)],
+      `insert into slips (job_id, photo_id, voice_id, note, warning, condition, part_kobo, labour_kobo)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)`, [jobId, picture!.id, await saveVoice(db, jobId, voice), ...contentValues(slip)],
     )
     return true
   })
@@ -136,22 +150,29 @@ function withSlip(workshopId: string, slipId: string, change: (db: pg.PoolClient
   })
 }
 
-/** Changes a draft, or starts a new version of a slip that was already sent. The customer sees neither until it is sent. */
-export const saveSlip = (workshopId: string, slipId: string, content: SlipContent) =>
+/**
+ * Changes a draft, or starts a new version of a slip that was already sent. The customer sees neither until it is sent.
+ * With no `voice`, a draft keeps the message it has, and null removes it. A new version starts with none: the old one may say the old price.
+ */
+export const saveSlip = (workshopId: string, slipId: string, content: SlipContent, voice?: Buffer | null) =>
   withSlip(workshopId, slipId, async (db, slip) => {
     if (slip.state === 'draft') {
       await db.query(
         'update slips set note = $2, warning = $3, condition = $4, part_kobo = $5, labour_kobo = $6 where id = $1',
         [slip.id, ...contentValues(content)],
       )
+      if (voice !== undefined) {
+        await db.query('update slips set voice_id = $2 where id = $1', [slip.id, await saveVoice(db, slip.job_id, voice)])
+        await db.query('delete from voices where id = $1', [slip.voice_id])
+      }
       return true
     }
     const { rowCount: taken } = await db.query('select 1 from slips where replaces_id = $1', [slip.id])
     if (slip.state === 'replaced' || taken) return false
     await db.query(
-      `insert into slips (job_id, photo_id, version, replaces_id, note, warning, condition, part_kobo, labour_kobo)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-      [slip.job_id, slip.photo_id, slip.version + 1, slip.id, ...contentValues(content)],
+      `insert into slips (job_id, photo_id, voice_id, version, replaces_id, note, warning, condition, part_kobo, labour_kobo)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [slip.job_id, slip.photo_id, await saveVoice(db, slip.job_id, voice), slip.version + 1, slip.id, ...contentValues(content)],
     )
     return true
   })
@@ -161,6 +182,7 @@ export const discardDraft = (workshopId: string, slipId: string) =>
     if (slip.state !== 'draft') return false
     await db.query('delete from slips where id = $1', [slip.id])
     await db.query('delete from photos p where p.id = $1 and not exists (select 1 from slips where photo_id = p.id)', [slip.photo_id])
+    await db.query('delete from voices where id = $1', [slip.voice_id])
     return true
   })
 
@@ -220,6 +242,17 @@ export async function linkPhoto(token: string, photoId: string) {
      and p.job_id in (select j.id ${BY_LINK})`, [hash, photoId],
   )
   return row?.image ?? null
+}
+
+export async function linkVoice(token: string, voiceId: string) {
+  const hash = hashLinkToken(token)
+  if (!hash) return null
+  const [row] = await query<{ audio: Buffer }>(
+    `select v.audio from voices v where v.id = $2
+     and exists (select 1 from slips s where s.voice_id = v.id and s.state <> 'draft')
+     and v.job_id in (select j.id ${BY_LINK})`, [hash, voiceId],
+  )
+  return row?.audio ?? null
 }
 
 type AnswerResult = { status: 'saved' | 'already' | 'changed' | 'not_found'; answer?: Answer }

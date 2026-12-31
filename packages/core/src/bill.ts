@@ -15,6 +15,8 @@ export interface SlipRecord extends SlipContent {
   faultId: string
   version: number
   photoId: string
+  /** The optional voice message. */
+  voiceId?: string | null
   state: SlipState
   notDoneAt: string | null
   decision: Decision | null

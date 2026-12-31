@@ -6,7 +6,7 @@ import {
 } from './setup.mjs'
 
 const IN_USE = ['23001', '23503'] // which one depends on the Postgres version
-const PRIVATE_TABLES = ['jobs', 'slips', 'photos', 'decisions', 'job_links', 'staff', 'workshops']
+const PRIVATE_TABLES = ['jobs', 'slips', 'photos', 'voices', 'decisions', 'job_links', 'staff', 'workshops']
 after(closeDb)
 
 test('the link opens with no login, and opening it is not an answer', async () => {
