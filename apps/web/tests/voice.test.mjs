@@ -276,7 +276,8 @@ describe('voice message', needsStaff, () => {
       browser = await openBrowser(['--use-fake-device-for-media-stream'])
       // Remember every microphone track, to see that each one is really switched off, and every sound that plays.
       await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: `
-        window.tracks = []; window.asked = 0; window.plays = 0
+        window.tracks = []; window.asked = 0; window.plays = 0; window.blocked = []
+        document.addEventListener('securitypolicyviolation', (e) => window.blocked.push(e.violatedDirective + ' ' + e.blockedURI))
         const real = navigator.mediaDevices?.getUserMedia.bind(navigator.mediaDevices)
         if (real) navigator.mediaDevices.getUserMedia = async (...a) => { window.asked++; const s = await real(...a); window.tracks.push(...s.getTracks()); return s }
         document.addEventListener('playing', () => window.plays++, true)` })
@@ -301,6 +302,18 @@ describe('voice message', needsStaff, () => {
       await browser.type('part', '5,000')
       await browser.run(`(() => { const s = document.getElementById('condition'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, 'new'); s.dispatchEvent(new Event('change', { bubbles: true })) })()`)
     }
+    /** The sound really moves forward, and the site's own security rules are on and blocked nothing. */
+    async function heard(from) {
+      const player = 'document.querySelector("audio")'
+      await until('it plays', () => browser.run(`window.plays === 1 && ${player}.currentTime > 0.2`))
+      assert.ok((await browser.run(`${player}.currentSrc`)).startsWith(from))
+      assert.deepEqual(await browser.run('window.blocked'), [])
+      const rules = (await fetch(await browser.run('location.href'), { headers: { cookie: staff.cookie } })).headers.get('content-security-policy')
+      assert.match(rules, /media-src 'self' blob:/)
+      // The rules are really enforced: sound from anywhere else is stopped.
+      await browser.run(`new Audio('data:audio/mp4;base64,AAAA').load()`)
+      await until('other sound is blocked', () => browser.run(`window.blocked.some((b) => b.startsWith('media-src'))`))
+    }
     const allOff = () => browser.run(`window.tracks.length > 0 && window.tracks.every((t) => t.readyState === 'ended')`)
 
     test('record, play, delete, record again, save, and the customer hears it', async () => {
@@ -315,7 +328,7 @@ describe('voice message', needsStaff, () => {
       await until('Play shows', () => browser.run(`!!${button('▶ Play')}`))
       assert.equal(await allOff(), true, 'the microphone is off')
       await press('▶ Play')
-      await until('it plays', () => browser.run('window.plays === 1'))
+      await heard('blob:')
       await press('Delete')
       await press('Record')
       await says('0:01 of 0:')
@@ -331,7 +344,7 @@ describe('voice message', needsStaff, () => {
       const sounds = () => browser.requests.filter((r) => r.url.includes(`/s/${job.token}/voice/`)).length
       assert.deepEqual([await browser.run('window.plays'), sounds()], [0, 0], 'it never plays or downloads by itself')
       await press('▶ Play')
-      await until('it plays', () => browser.run('window.plays === 1'))
+      await heard(`${SITE}/s/`)
       assert.ok(await browser.run(`(() => { const a = document.querySelector('audio'); return a.duration > 0.9 && a.duration < 5 })()`), 'the length is right')
     })
 
